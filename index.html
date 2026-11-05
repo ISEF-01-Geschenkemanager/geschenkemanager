@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Geschenke-Manager</title>
+  <!-- Bootstrap 5 Design laden -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+<body class="bg-light">
+
+  <!-- Kopfzeile -->
+  <nav class="navbar navbar-expand bg-white border-bottom shadow-sm mb-4">
+    <div class="container d-flex justify-content-between">
+      <span class="navbar-brand fw-bold text-primary">Geschenke-Manager</span>
+      <!-- Wird nur angezeigt, wenn eingeloggt -->
+      <div id="navUserInfo" style="display: none;" class="align-items-center">
+        <span id="userEmailDisplay" class="text-muted me-3 small"></span>
+        <button class="btn btn-outline-danger btn-sm" onclick="ausloggen()">Abmelden</button>
+      </div>
+    </div>
+  </nav>
+
+  <main class="container">
+    
+    <!-- ANSICHT 1: Login & Registrierung (wird gezeigt, wenn NICHT eingeloggt) -->
+    <div id="authView" class="row justify-content-center mt-5">
+      <div class="col-md-5">
+        <div class="card shadow-sm border-0">
+          <div class="card-header bg-white py-3">
+            <h5 class="mb-0 fw-bold text-center">Anmelden oder Registrieren</h5>
+          </div>
+          <div class="card-body">
+            <div class="mb-3">
+              <label class="form-label small fw-bold">E-Mail-Adresse</label>
+              <input type="email" id="authEmail" class="form-control" placeholder="Ihre E-Mail-Adresse">
+            </div>
+            <div class="mb-3">
+              <label class="form-label small fw-bold">Passwort</label>
+              <input type="password" id="authPassword" class="form-control" placeholder="Passwort eingeben">
+            </div>
+            <div class="d-grid gap-2">
+              <button class="btn btn-primary" onclick="einloggen()">Einloggen</button>
+              <button class="btn btn-outline-secondary" onclick="registrieren()">Account erstellen</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ANSICHT 2: Der eigentliche Geschenke-Manager (wird gezeigt, wenn EINGELOGGT) -->
+    <div id="appView" class="row g-4" style="display: none;">
+      
+      <!-- Linke Spalte: Personenliste aus Supabase -->
+      <div class="col-md-7">
+        <div class="card shadow-sm border-0">
+          <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+            <h5 class="mb-0 fw-bold">Gespeicherte Personen</h5>
+            <button class="btn btn-sm btn-outline-primary" onclick="ladePersonen()">Aktualisieren</button>
+          </div>
+          <ul class="list-group list-group-flush" id="personenListe">
+            <li class="list-group-item text-muted">Lade Daten...</li>
+          </ul>
+        </div>
+      </div>
+
+      <!-- Rechte Spalte: Neue Person anlegen -->
+      <div class="col-md-5">
+        <div class="card shadow-sm border-0">
+          <div class="card-header bg-white py-3">
+            <h5 class="mb-0 fw-bold">Neue Person anlegen</h5>
+          </div>
+          <div class="card-body">
+            <form id="personForm" onsubmit="speicherePerson(event)">
+              <div class="mb-3">
+                <label class="form-label small fw-bold">Name</label>
+                <input type="text" id="nameInput" class="form-control" placeholder="z. B. Max Mustermann" required>
+              </div>
+              <div class="mb-3">
+                <label class="form-label small fw-bold">Geburtstag</label>
+                <input type="date" id="birthdayInput" class="form-control">
+              </div>
+              <div class="mb-3">
+                <label class="form-label small fw-bold">Notizen / Vorlieben</label>
+                <textarea id="notesInput" class="form-control" rows="2" placeholder="z. B. Hobbys, Sport...."></textarea>
+              </div>
+              <button type="submit" class="btn btn-primary w-100">In Datenbank speichern</button>
+            </form>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </main>
+
+  <!-- Supabase und Bootstrap Skripte -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+
+  <script>
+    // SUPABASE VERBINDUNGSDATEN:
+    const SUPABASE_URL = "https://qkeapitmnbywethhkhsd.supabase.co";
+    const SUPABASE_KEY = "sb_publishable_-ZUlaehtFJnXhxURCTkk2A_DEbKUmZg";
+    const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    // 1. Prüfen, ob bereits ein Nutzer eingeloggt ist beim Laden der Seite
+    async function pruefeLoginStatus() {
+      const { data: { user } } = await db.auth.getUser();
+
+      if (user) {
+        // Eingeloggt: Auth-Ansicht verbergen, App anzeigen
+        document.getElementById("authView").style.display = "none";
+        document.getElementById("appView").style.display = "flex";
+        document.getElementById("navUserInfo").style.display = "flex";
+        document.getElementById("userEmailDisplay").textContent = user.email;
+        ladePersonen();
+      } else {
+        // Nicht eingeloggt: Login-Maske zeigen
+        document.getElementById("authView").style.display = "flex";
+        document.getElementById("appView").style.display = "none";
+        document.getElementById("navUserInfo").style.display = "none";
+      }
+    }
+
+    // 2. Neuen Account registrieren
+    async function registrieren() {
+      const email = document.getElementById("authEmail").value;
+      const password = document.getElementById("authPassword").value;
+
+      const { error } = await db.auth.signUp({ email, password });
+      if (error) {
+        alert("Fehler bei Registrierung: " + error.message);
+      } else {
+        alert("Registrierung erfolgreich. Du kannst dich jetzt einloggen.");
+      }
+    }
+
+    // 3. Einloggen
+    async function einloggen() {
+      const email = document.getElementById("authEmail").value;
+      const password = document.getElementById("authPassword").value;
+
+      const { error } = await db.auth.signInWithPassword({ email, password });
+      if (error) {
+        alert("Login fehlgeschlagen: " + error.message);
+      } else {
+        pruefeLoginStatus();
+      }
+    }
+
+    // 4. Abmelden
+    async function ausloggen() {
+      await db.auth.signOut();
+      pruefeLoginStatus();
+      alert("Sie haben sich erfolgreich ausgeloggt.")
+
+    }
+
+    // 5. Nur die Personen des aktuell eingeloggten Nutzers abrufen
+    async function ladePersonen() {
+      const container = document.getElementById("personenListe");
+      
+      // Aktuell eingeloggten Nutzer (und seine lange UID) abfragen
+      const { data: { user } } = await db.auth.getUser();
+      if (!user) return;
+
+      const { data, error } = await db
+        .from('persons')
+        .select('*')
+        .eq('user_id', user.id) // FILTER: Zeige nur Zeilen, deren user_id mit meiner UID übereinstimmt
+        .order('name', { ascending: true });
+
+      if (error) {
+        container.innerHTML = `<li class="list-group-item text-danger">Datenbankfehler: ${error.message}</li>`;
+        return;
+      }
+
+      if (data.length === 0) {
+        container.innerHTML = `<li class="list-group-item text-muted">Noch keine eigenen Personen gespeichert.</li>`;
+        return;
+      }
+
+      container.innerHTML = "";
+      data.forEach(p => {
+        container.innerHTML += `
+          <li class="list-group-item d-flex justify-content-between align-items-center py-3">
+            <div>
+              <div class="fw-bold">${p.name}</div>
+              <small class="text-muted">Geburtstag: ${p.birthday || "Nicht angegeben"} | Notiz: ${p.notes || "-"}</small>
+            </div>
+            <span class="badge bg-primary rounded-pill">ID: ${p.id}</span>
+          </li>
+        `;
+      });
+    }
+
+    // 6. Neue Person mit der echten UID des eingeloggten Nutzers speichern
+    async function speicherePerson(event) {
+      event.preventDefault();
+      
+      // Aktuell eingeloggten Nutzer abfragen
+      const { data: { user } } = await db.auth.getUser();
+      if (!user) {
+        alert("Bitte zuerst einloggen!");
+        return;
+      }
+
+      const name = document.getElementById("nameInput").value;
+      const birthday = document.getElementById("birthdayInput").value || null;
+      const notes = document.getElementById("notesInput").value;
+
+      // Hier wird automatisch user.id gespeichert
+      const { error } = await db
+        .from('persons')
+        .insert([{ user_id: user.id, name: name, birthday: birthday, notes: notes }]);
+
+      if (error) {
+        alert("Fehler beim Speichern: " + error.message);
+      } else {
+        document.getElementById("personForm").reset();
+        ladePersonen();
+      }
+    }
+
+    // Beim Start der Seite ausführen
+    document.addEventListener("DOMContentLoaded", pruefeLoginStatus);
+  </script>
+</body>
+</html>
