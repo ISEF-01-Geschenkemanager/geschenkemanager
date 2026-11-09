@@ -4,7 +4,7 @@ Webanwendung zur Verwaltung von Anlässen, Geschenkideen und Geschenken (Projekt
 Diese README beschreibt, wie wir im Team arbeiten: Regeln, GitHub-Nutzung und Abläufe. Bitte vor dem ersten Beitrag vollständig lesen.
 ________________________________________
 1.	Projektüberblick
-•	Ziel: Geschenkemanager als mobil gut nutzbare Webanwendung mit Benutzerkonten (Registrierung nur per Einladungscode), deutscher Oberfläche und E-Mail-Benachrichtigungen.
+•	Ziel: Geschenkemanager als mobil gut nutzbare Webanwendung mit Benutzerkonten, deutscher Oberfläche und E-Mail-Benachrichtigungen.
 •	Technologie: JavaScript, Entwicklung in VS Code, E-Mail-Versand über EmailJS, Datenbank und Hosting Supabase
 •	Team: 4 Personen
 •	Projektabschluss: Ende Dezember 2026
