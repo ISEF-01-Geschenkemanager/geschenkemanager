@@ -4,7 +4,7 @@ Webanwendung zur Verwaltung von Anlässen, Geschenkideen und Geschenken (Projekt
 Diese README beschreibt, wie wir im Team arbeiten: Regeln, GitHub-Nutzung und Abläufe. Bitte vor dem ersten Beitrag vollständig lesen.
 ________________________________________
 1.	Projektüberblick
-•	Ziel: Geschenkemanager als mobil gut nutzbare Webanwendung mit Benutzerkonten (Registrierung nur per Einladungscode), deutscher Oberfläche und E-Mail-Benachrichtigungen.
+•	Ziel: Geschenkemanager als mobil gut nutzbare Webanwendung mit Benutzerkonten deutscher Oberfläche und E-Mail-Benachrichtigungen.
 •	Technologie: JavaScript, Entwicklung in VS Code, E-Mail-Versand über EmailJS, Datenbank und Hosting Supabase
 •	Team: 4 Personen
 •	Projektabschluss: Ende Dezember 2026
@@ -34,14 +34,14 @@ Regeln beim Anlegen:
 
 4.	GitHub Project (Board)
 Der Status eines Issues wird im Board gepflegt:
-Spalte	Bedeutung
-Product Backlog	Angelegt, noch nicht eingeplant
-Sprint Backlog	Eingeplant, kann begonnen werden
-In Progress	Wird aktuell bearbeitet 
-In Review	Pull Request ist offen und wartet auf Review
-Done	Gemergt und Akzeptanzkriterien erfüllt
+Spalte	                Bedeutung
+Product Backlog     	Angelegt, noch nicht eingeplant
+Sprint Backlog	        Eingeplant, kann begonnen werden
+In Progress	            Wird aktuell bearbeitet 
+In Review	            Pull Request ist offen und wartet auf Review, Issue liegt hier bis Testfälle überprüft und Mängel behoben wurden
+Done	                Gemergt und Akzeptanzkriterien erfüllt. Für Issues alles Testfälle erfolgreich abgeschlossen
 
-Ablauf: Wer ein Issue übernimmt, setzt sich als Assignee und zieht es nach In Progress. Beim Öffnen des Pull Requests wandert es nach In Review, nach dem Merge nach Done.
+Ablauf: Wer ein Issue übernimmt, setzt sich als Assignee und zieht es nach In Progress. Beim Öffnen des Pull Requests wandert es nach In Review, nach dem Merge wandert der Pull Request nach Done, ein ISsue bleibt in In Review bis alle Testfälle erfolgreich waren.
 
 5. Branches
 •	main: stabiler Stand, immer lauffähig, wird nur über Pull Requests verändert.
