@@ -9,7 +9,7 @@
 </head>
 <body class="bg-light">
 
-  <!-- Kopfzeile Test-->
+  <!-- Kopfzeile -->
   <nav class="navbar navbar-expand bg-white border-bottom shadow-sm mb-4">
     <div class="container d-flex justify-content-between">
       <span class="navbar-brand fw-bold text-primary">Geschenke-Manager</span>
@@ -23,7 +23,7 @@
 
   <main class="container">
     
-    <!-- ANSICHT 1: Login & Registrierung (wird gezeigt, wenn NICHT eingeloggt) -->
+    <!-- 1. Login & Registrierung -->
     <div id="authView" class="row justify-content-center mt-5">
       <div class="col-md-5">
         <div class="card shadow-sm border-0">
@@ -48,10 +48,10 @@
       </div>
     </div>
 
-    <!-- ANSICHT 2: Der eigentliche Geschenke-Manager (wird gezeigt, wenn EINGELOGGT) -->
+    <!-- 2. Der eigentliche Geschenke-Manager -->
     <div id="appView" class="row g-4" style="display: none;">
       
-      <!-- Linke Spalte: Personenliste aus Supabase -->
+      <!-- Linke Spalte Personenliste aus Supabase -->
       <div class="col-md-7">
         <div class="card shadow-sm border-0">
           <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
@@ -64,7 +64,7 @@
         </div>
       </div>
 
-      <!-- Rechte Spalte: Neue Person anlegen -->
+      <!-- Rechte Spalte Neue Person anlegen -->
       <div class="col-md-5">
         <div class="card shadow-sm border-0">
           <div class="card-header bg-white py-3">
@@ -93,6 +93,28 @@
     </div>
   </main>
 
+  <!-- Die Detailansicht einer Person -->
+  <div class="modal fade" id="personDetailModal" tabindex="-1">
+    <div class="modal-dialog">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title fw-bold" id="modalPersonName"></h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <p><strong>Geburtstag:</strong> <span id="modalPersonBirthday">-</span></p>
+          <p><strong>Notizen / Vorlieben:</strong></p>
+          <p id="modalPersonNotes" class="p-2 bg-light rounded border">-</p>
+          <hr>
+          <p class="text-muted small">Test</p>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Schließen</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Supabase und Bootstrap Skripte -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
@@ -103,35 +125,36 @@
     const SUPABASE_KEY = "sb_publishable_-ZUlaehtFJnXhxURCTkk2A_DEbKUmZg";
     const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
-    // 1. Prüfen, ob bereits ein Nutzer eingeloggt ist beim Laden der Seite
+   // Datensatz bearbeiten
+    let aktuelleBearbeitungsId = null;
+
+    // 1. Login-Status beim Laden prüfen
     async function pruefeLoginStatus() {
       const { data: { user } } = await db.auth.getUser();
 
       if (user) {
-        // Eingeloggt: Auth-Ansicht verbergen, App anzeigen
         document.getElementById("authView").style.display = "none";
         document.getElementById("appView").style.display = "flex";
         document.getElementById("navUserInfo").style.display = "flex";
         document.getElementById("userEmailDisplay").textContent = user.email;
         ladePersonen();
       } else {
-        // Nicht eingeloggt: Login-Maske zeigen
         document.getElementById("authView").style.display = "flex";
         document.getElementById("appView").style.display = "none";
         document.getElementById("navUserInfo").style.display = "none";
       }
     }
 
-    // 2. Neuen Account registrieren
+    // 2. Registrieren
     async function registrieren() {
       const email = document.getElementById("authEmail").value;
       const password = document.getElementById("authPassword").value;
 
       const { error } = await db.auth.signUp({ email, password });
       if (error) {
-        alert("Fehler bei Registrierung: " + error.message);
+        alert("Fehler: " + error.message);
       } else {
-        alert("Registrierung erfolgreich. Du kannst dich jetzt einloggen.");
+        alert("Registrierung erfolgreich! Du kannst dich jetzt einloggen.");
       }
     }
 
@@ -152,77 +175,113 @@
     async function ausloggen() {
       await db.auth.signOut();
       pruefeLoginStatus();
-      alert("Sie haben sich erfolgreich ausgeloggt.")
-
     }
 
-    // 5. Nur die Personen des aktuell eingeloggten Nutzers abrufen
+    // 5. Personen des eingeloggten Nutzers laden
     async function ladePersonen() {
       const container = document.getElementById("personenListe");
-      
-      // Aktuell eingeloggten Nutzer (und seine lange UID) abfragen
       const { data: { user } } = await db.auth.getUser();
       if (!user) return;
 
       const { data, error } = await db
         .from('persons')
         .select('*')
-        .eq('user_id', user.id) // FILTER: Zeige nur Zeilen, deren user_id mit meiner UID übereinstimmt
+        .eq('user_id', user.id)
         .order('name', { ascending: true });
 
       if (error) {
-        container.innerHTML = `<li class="list-group-item text-danger">Datenbankfehler: ${error.message}</li>`;
+        container.innerHTML = `<li class="list-group-item text-danger">Fehler: ${error.message}</li>`;
         return;
       }
 
       if (data.length === 0) {
-        container.innerHTML = `<li class="list-group-item text-muted">Noch keine eigenen Personen gespeichert.</li>`;
+        container.innerHTML = `<li class="list-group-item text-muted">Noch keine Personen gespeichert.</li>`;
         return;
       }
 
-      container.innerHTML = "";
+    container.innerHTML = "";
       data.forEach(p => {
+        // Namen klickbar und Bearbeiten-Button
         container.innerHTML += `
           <li class="list-group-item d-flex justify-content-between align-items-center py-3">
             <div>
-              <div class="fw-bold">${p.name}</div>
-              <small class="text-muted">Geburtstag: ${p.birthday || "Nicht angegeben"} | Notiz: ${p.notes || "-"}</small>
+              <a href="#" class="fw-bold text-decoration-none" onclick="oeffneDetails('${p.name}', '${p.birthday || ""}', '${p.notes || ""}')">${p.name}</a>
+              <br><small class="text-muted">Geburtstag: ${p.birthday || "Nicht angegeben"}</small>
             </div>
-            <span class="badge bg-primary rounded-pill">ID: ${p.id}</span>
+            <div>
+              <button class="btn btn-sm btn-outline-secondary me-2" onclick="starteBearbeitung('${p.id}', '${p.name}', '${p.birthday || ""}', '${p.notes || ""}')">Bearbeiten</button>
+              <span class="badge bg-primary rounded-pill">ID: ${p.id}</span>
+            </div>
           </li>
         `;
       });
     }
 
-    // 6. Neue Person mit der echten UID des eingeloggten Nutzers speichern
+    // Hilfsfunktion Öffnet das Modal-Fenster für die Detailansicht
+    function oeffneDetails(name, birthday, notes) {
+      document.getElementById("modalPersonName").textContent = name;
+      document.getElementById("modalPersonBirthday").textContent = birthday !== "" ? birthday : "Nicht angegeben";
+      document.getElementById("modalPersonNotes").textContent = notes !== "" ? notes : "Keine Notizen vorhanden.";
+
+      const modal = new bootstrap.Modal(document.getElementById('personDetailModal'));
+      modal.show();
+    }
+
+    // 6. Bearbeitung starten 
+    function starteBearbeitung(id, name, birthday, notes) {
+      aktuelleBearbeitungsId = id;
+      document.getElementById("nameInput").value = name;
+      document.getElementById("birthdayInput").value = birthday !== "null" ? birthday : "";
+      document.getElementById("notesInput").value = notes !== "null" ? notes : "";
+      
+      const submitBtn = document.querySelector("#personForm button[type='submit']");
+      submitBtn.textContent = "Änderungen speichern";
+      submitBtn.classList.remove("btn-primary");
+      submitBtn.classList.add("btn-success");
+    }
+
+    // 7. Person speichern
     async function speicherePerson(event) {
       event.preventDefault();
       
-      // Aktuell eingeloggten Nutzer abfragen
       const { data: { user } } = await db.auth.getUser();
-      if (!user) {
-        alert("Bitte zuerst einloggen!");
-        return;
-      }
+      if (!user) return alert("Bitte zuerst einloggen!");
 
       const name = document.getElementById("nameInput").value;
       const birthday = document.getElementById("birthdayInput").value || null;
       const notes = document.getElementById("notesInput").value;
 
-      // Hier wird automatisch user.id gespeichert
-      const { error } = await db
-        .from('persons')
-        .insert([{ user_id: user.id, name: name, birthday: birthday, notes: notes }]);
+      if (aktuelleBearbeitungsId === null) {
+        // Neu anlegen
+        const { error } = await db
+          .from('persons')
+          .insert([{ user_id: user.id, name, birthday, notes }]);
 
-      if (error) {
-        alert("Fehler beim Speichern: " + error.message);
+        if (error) alert("Fehler beim Speichern: " + error.message);
       } else {
-        document.getElementById("personForm").reset();
-        ladePersonen();
+        // Aktualisieren
+        const { error } = await db
+          .from('persons')
+          .update({ name, birthday, notes })
+          .eq('id', aktuelleBearbeitungsId)
+          .eq('user_id', user.id);
+
+        if (error) {
+          alert("Fehler beim Aktualisieren: " + error.message);
+        } else {
+          aktuelleBearbeitungsId = null;
+          const submitBtn = document.querySelector("#personForm button[type='submit']");
+          submitBtn.textContent = "In Datenbank speichern";
+          submitBtn.classList.remove("btn-success");
+          submitBtn.classList.add("btn-primary");
+        }
       }
+
+      document.getElementById("personForm").reset();
+      ladePersonen();
     }
 
-    // Beim Start der Seite ausführen
+    // Start-Initialisierung
     document.addEventListener("DOMContentLoaded", pruefeLoginStatus);
   </script>
 </body>
