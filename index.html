@@ -49,8 +49,7 @@
     </div>
 
     <!-- ANSICHT 2: Der eigentliche Geschenke-Manager (wird gezeigt, wenn EINGELOGGT) -->
-    <div id="appView" class="row g-4" style="display: none;">
-      
+    <div id="appView" class="row g-4 d-none"> 
       <!-- Linke Spalte: Personenliste aus Supabase -->
       <div class="col-md-7">
         <div class="card shadow-sm border-0">
@@ -92,26 +91,28 @@
     </div>
 
     <!--ANSICHT 3: Einzel Personansicht (gezeigt wenn eingeloggt und in App Ansicht eine Person ausgewählt wurde )-->
-    <div id="personview" class="row g-4" style="display: none;">
+    <div id="personView" class="d-none">
       <!-- Kopfbereich-->
       <div class="col-12">
-        <button id="btnBack" class="btn btn outline-secondary mb-3">← Zurück zur Liste</button>
+        <button id="btnBack" class="btn btn-outline-secondary mb-3">← Zurück zur Liste</button>
         
-      </div class="card">
-        </div class="card-body">
-          <h2 id="personName" class="card-title mb-3"></h2>
-          <div class="row">
-            <div class="col-md-4">
-              <h6 class="text-muted mb-1">Geburtstag</h6>
-              <p id="personGeburtstag" class="mb-0"></p>
-            </div>
-            <div class="col-md-8">
-              <h6 class="text-muted mb-1">Notizen / Vorlieben</h6>
-              <p id="personNotes" class="mb-0"></p>
+        <div class="card">
+          <div class="card-body">
+            <h2 id="personName" class="card-title mb-3"></h2>
+            <div class="row">
+              <div class="col-md-4">
+                <h6 class="text-muted mb-1">Geburtstag</h6>
+                <p id="personGeburtstag" class="mb-0"></p>
+              </div>
+              <div class="col-md-8">
+                <h6 class="text-muted mb-1">Notizen / Vorlieben</h6>
+                <p id="personNotes" class="mb-0"></p>
+              </div>
             </div>
           </div>
-        </div>
-      </div>  
+        </div>  
+      </div>
+
       
 
       <!-- Linke Spalte Anlässe abwählbar, Neuen Anlass hinzufügen, vorhandenen Anlass hinzufügen-->
@@ -151,6 +152,7 @@
           </ul>
         </div> 
       </div>
+    </div>
   </main>
 
   <!-- Supabase und Bootstrap Skripte -->
@@ -164,11 +166,11 @@
     const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
     // Ansichtwechsel-Funktion: Zeigt die gewünschte Ansicht und verbirgt die anderen
-    const ansichten = ["authView", "appView", "personview"];
+    const ansichten = ["authView", "appView", "personView"];
 
     function zeigeAnsicht(name) {
-      ansichten.forEach(a => {
-        document.getElementById(a).style.display = (a === name) ? "flex" : "none";
+      ansichten.forEach(id => {
+        document.getElementById(id).classList.toggle("d-none", id !== name);
       });
     }
     // 1. Prüfen, ob bereits ein Nutzer eingeloggt ist beim Laden der Seite
@@ -180,18 +182,19 @@
         //Wenn kein Nutzer eingeloggt,zeige die Auth-Ansicht, verberge die anderen
         zeigeAnsicht("authView");
         document.getElementById("navUserInfo").style.display = "none";
+        return;
       } else {
         // Wenn ein Nutzer eingeloggt ist: Auth-Ansicht verbergen, App anzeigen
         zeigeAnsicht("appView");
         document.getElementById("navUserInfo").style.display = "flex";
         document.getElementById("userEmailDisplay").textContent = user.email;
-        ladePersonen();
+        await ladePersonen();
       }
     }
 
     // 2. Ansichtwechsel zwischen App und Personenansicht
     function zeigePersonenAnsicht(person) {
-      zeigeAnsicht("personview");
+      zeigeAnsicht("personView");
 
       // Personendaten anzeigen
       document.getElementById("personName").textContent = person.name;
@@ -199,6 +202,33 @@
       document.getElementById("personNotes").textContent = person.notes || "-";
     }
 
+    //Funktion Person öffnen für die View
+    // Person anhand ihrer ID aus Supabase laden
+async function oeffnePerson(personId) {
+
+  // Aktuell eingeloggten Benutzer ermitteln
+  const { data: { user } } = await db.auth.getUser();
+    if (!user) {
+    alert("Bitte zuerst einloggen!");
+    return;
+  }
+
+  // Gewählte Person aus der Datenbank laden
+  const { data: person, error } = await db
+    .from("persons")
+    .select("*")
+    .eq("id", personId)
+    .eq("user_id", user.id)
+    .single();
+
+  if (error) {
+    alert("Fehler beim Laden der Person: " + error.message);
+    return;
+  }
+
+  // Personendaten anzeigen
+  zeigePersonenAnsicht(person);
+}
     // 3. Neuen Account registrieren
     async function registrieren() {
       const email = document.getElementById("authEmail").value;
@@ -232,11 +262,20 @@
       alert("Sie haben sich erfolgreich ausgeloggt.")
 
     }
-
+    // HTML-Sonderzeichen in Datenbankinhalten absichern
+    function esc(text) {
+      return String(text ?? "").replace(/[&<>"']/g, zeichen => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;"
+      })[zeichen]);
+    }
     // 6. Nur die Personen des aktuell eingeloggten Nutzers abrufen
     async function ladePersonen() {
       const container = document.getElementById("personenListe");
-    }
+    
       // Aktuell eingeloggten Nutzer (und seine lange UID) abfragen
       const { data: { user } } = await db.auth.getUser();
       if (!user) return;
@@ -268,7 +307,7 @@
         <span class="badge bg-primary rounded-pill">ID: ${p.id}</span>
         </li>
       `).join("");
-      
+    }
 
       // Klick auf eine Person: EINMAL registrieren, nicht in ladePersonen()
       document.getElementById("personenListe").addEventListener("click", (event) => {
