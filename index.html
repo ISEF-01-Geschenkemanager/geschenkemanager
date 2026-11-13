@@ -90,13 +90,13 @@
       </div>
     </div>
 
-    <!--ANSICHT 3: Einzel Personansicht (gezeigt wenn eingeloggt und in App Ansicht eine Person ausgewählt wurde )-->
-    <div id="personView" class="d-none">
-      <!-- Kopfbereich-->
+    <!-- ANSICHT 3: Einzel Personansicht (gezeigt wenn eingeloggt und in App Ansicht eine Person ausgewählt wurde) -->
+    <div id="personView" class="row g-4 d-none">
+      <!-- Kopfbereich -->
       <div class="col-12">
         <button id="btnBack" class="btn btn-outline-secondary mb-3">← Zurück zur Liste</button>
         
-        <div class="card">
+        <div class="card shadow-sm border-0">
           <div class="card-body">
             <h2 id="personName" class="card-title mb-3"></h2>
             <div class="row">
@@ -109,16 +109,14 @@
                 <p id="personNotes" class="mb-0"></p>
               </div>
             </div>
-          </div>
+          </div>  
         </div>  
       </div>
 
-      
-
-      <!-- Linke Spalte Anlässe abwählbar, Neuen Anlass hinzufügen, vorhandenen Anlass hinzufügen-->
+      <!-- Linke Spalte Anlässe abwählbar, Neuen Anlass hinzufügen, vorhandenen Anlass hinzufügen -->
       <div class="col-md-4">
-        <div class="card">
-          <div class="card-header fw-bold">Anlässe</div>
+        <div class="card shadow-sm border-0">
+          <div class="card-header bg-white fw-bold">Anlässe</div>
           <ul id="anlassListe" class="list-group list-group-flush"></ul>
 
           <div class="card-body border-top">
@@ -139,17 +137,15 @@
         </div>
       </div>
         
-      <!-- Rechte Spalte, Ideen und Geschenke-->
+      <!-- Rechte Spalte, Ideen und Geschenke -->
       <div class="col-md-8">
-        <div class="card mb-4">
-          <div class="card-header fw-bold">Geschenkideen</div>
-          <ul id="geschenkideenListe" class="list-group list-group-flush">
-          </ul>
+        <div class="card shadow-sm border-0 mb-4">
+          <div class="card-header bg-white fw-bold">Geschenkideen</div>
+          <ul id="geschenkideenListe" class="list-group list-group-flush"></ul>
         </div>
-        <div class="card">
-          <div class="card-header fw-bold">verschenkte Geschenke</div>
-          <ul id="verschenkteGeschenkeListe" class="list-group list-group-flush">
-          </ul>
+        <div class="card shadow-sm border-0">
+          <div class="card-header bg-white fw-bold">Verschenkte Geschenke</div>
+          <ul id="verschenkteGeschenkeListe" class="list-group list-group-flush"></ul>
         </div> 
       </div>
     </div>
@@ -165,6 +161,9 @@
     const SUPABASE_KEY = "sb_publishable_-ZUlaehtFJnXhxURCTkk2A_DEbKUmZg";
     const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
+    // Datensatz bearbeiten
+    let aktuelleBearbeitungsId = null;
+
     // Ansichtwechsel-Funktion: Zeigt die gewünschte Ansicht und verbirgt die anderen
     const ansichten = ["authView", "appView", "personView"];
 
@@ -173,13 +172,14 @@
         document.getElementById(id).classList.toggle("d-none", id !== name);
       });
     }
+
     // 1. Prüfen, ob bereits ein Nutzer eingeloggt ist beim Laden der Seite
     async function pruefeLoginStatus() {
       const { data: { user } } = await db.auth.getUser();
 
-      //Auswahl Ansicht Login und App
+      // Auswahl Ansicht Login und App
       if (!user) {
-        //Wenn kein Nutzer eingeloggt,zeige die Auth-Ansicht, verberge die anderen
+        // Wenn kein Nutzer eingeloggt, zeige die Auth-Ansicht, verberge die anderen
         zeigeAnsicht("authView");
         document.getElementById("navUserInfo").style.display = "none";
         return;
@@ -198,37 +198,39 @@
 
       // Personendaten anzeigen
       document.getElementById("personName").textContent = person.name;
-      document.getElementById("personGeburtstag").textContent = person.birthday || "Nicht angegeben";
+      document.getElementById("personGeburtstag").textContent = person.birthday 
+        ? new Date(person.birthday).toLocaleDateString("de-DE") 
+        : "Nicht angegeben";
       document.getElementById("personNotes").textContent = person.notes || "-";
     }
 
-    //Funktion Person öffnen für die View
+    // Funktion Person öffnen für die View
     // Person anhand ihrer ID aus Supabase laden
-async function oeffnePerson(personId) {
+    async function oeffnePerson(personId) {
+      // Aktuell eingeloggten Benutzer ermitteln
+      const { data: { user } } = await db.auth.getUser();
+      if (!user) {
+        alert("Bitte zuerst einloggen!");
+        return;
+      }
 
-  // Aktuell eingeloggten Benutzer ermitteln
-  const { data: { user } } = await db.auth.getUser();
-    if (!user) {
-    alert("Bitte zuerst einloggen!");
-    return;
-  }
+      // Gewählte Person aus der Datenbank laden
+      const { data: person, error } = await db
+        .from("persons")
+        .select("*")
+        .eq("id", personId)
+        .eq("user_id", user.id)
+        .single();
 
-  // Gewählte Person aus der Datenbank laden
-  const { data: person, error } = await db
-    .from("persons")
-    .select("*")
-    .eq("id", personId)
-    .eq("user_id", user.id)
-    .single();
+      if (error) {
+        alert("Fehler beim Laden der Person: " + error.message);
+        return;
+      }
 
-  if (error) {
-    alert("Fehler beim Laden der Person: " + error.message);
-    return;
-  }
+      // Personendaten anzeigen
+      zeigePersonenAnsicht(person);
+    }
 
-  // Personendaten anzeigen
-  zeigePersonenAnsicht(person);
-}
     // 3. Neuen Account registrieren
     async function registrieren() {
       const email = document.getElementById("authEmail").value;
@@ -259,8 +261,18 @@ async function oeffnePerson(personId) {
     async function ausloggen() {
       await db.auth.signOut();
       pruefeLoginStatus();
-      alert("Sie haben sich erfolgreich ausgeloggt.")
+      alert("Sie haben sich erfolgreich ausgeloggt.");
+    }
 
+   // HTML-Sonderzeichen in Datenbankinhalten absichern
+    function esc(text) {
+      return String(text ?? "").replace(/[&<>"']/g, zeichen => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;"
+      })[zeichen]);
     }
     // HTML-Sonderzeichen in Datenbankinhalten absichern
     function esc(text) {
@@ -300,56 +312,87 @@ async function oeffnePerson(personId) {
       container.innerHTML = data.map(p => `
         <li class="list-group-item list-group-item-action d-flex justify-content-between align-items-center py-3"
           data-id="${p.id}" style="cursor: pointer;">
-        <div>
-          <div class="fw-bold">${esc(p.name)}</div>
-          <small class="text-muted">Geburtstag: ${p.birthday ? new Date(p.birthday).toLocaleDateString("de-DE") : "Nicht angegeben"} | Notiz: ${esc(p.notes) || "-"}</small>
-        </div>
-        <span class="badge bg-primary rounded-pill">ID: ${p.id}</span>
+          <div>
+            <div class="fw-bold">${esc(p.name)}</div>
+            <small class="text-muted">Geburtstag: ${p.birthday ? new Date(p.birthday).toLocaleDateString("de-DE") : "Nicht angegeben"} | Notiz: ${esc(p.notes) || "-"}</small>
+          </div>
+          <div>
+            <button type="button" class="btn btn-sm btn-outline-secondary me-2" onclick="starteBearbeitung(${p.id}, '${esc(p.name)}', '${p.birthday || ""}', '${esc(p.notes)}')">Bearbeiten</button>
+            <span class="badge bg-primary rounded-pill">ID: ${p.id}</span>
+          </div>
         </li>
       `).join("");
     }
 
-      // Klick auf eine Person: EINMAL registrieren, nicht in ladePersonen()
-      document.getElementById("personenListe").addEventListener("click", (event) => {
-        const eintrag = event.target.closest("li[data-id]");
-        if (!eintrag) return;
-        oeffnePerson(Number(eintrag.dataset.id));
-      });
-    
+    // Klick auf eine Person: EINMAL registrieren, nicht in ladePersonen()
+    document.getElementById("personenListe").addEventListener("click", (event) => {
+      // Wenn auf den "Bearbeiten"-Button geklickt wurde, NICHT die Detailansicht öffnen
+      if (event.target.closest("button")) return;
 
-    // 7. Neue Person mit der echten UID des eingeloggten Nutzers speichern
+      const eintrag = event.target.closest("li[data-id]");
+      if (!eintrag) return;
+      oeffnePerson(Number(eintrag.dataset.id));
+    });
+
+    // 7. Bearbeitung starten 
+    function starteBearbeitung(id, name, birthday, notes) {
+      aktuelleBearbeitungsId = id;
+      document.getElementById("nameInput").value = name;
+      document.getElementById("birthdayInput").value = birthday !== "null" ? birthday : "";
+      document.getElementById("notesInput").value = notes !== "null" ? notes : "";
+      
+      const submitBtn = document.querySelector("#personForm button[type='submit']");
+      submitBtn.textContent = "Änderungen speichern";
+      submitBtn.classList.remove("btn-primary");
+      submitBtn.classList.add("btn-success");
+    }
+
+    // 8. Person speichern (Neu anlegen oder Aktualisieren)
     async function speicherePerson(event) {
       event.preventDefault();
       
-      // Aktuell eingeloggten Nutzer abfragen
       const { data: { user } } = await db.auth.getUser();
-      if (!user) {
-        alert("Bitte zuerst einloggen!");
-        return;
-      }
+      if (!user) return alert("Bitte zuerst einloggen!");
 
       const name = document.getElementById("nameInput").value;
       const birthday = document.getElementById("birthdayInput").value || null;
       const notes = document.getElementById("notesInput").value;
 
-      // Hier wird automatisch user.id gespeichert
-      const { error } = await db
-        .from('persons')
-        .insert([{ user_id: user.id, name: name, birthday: birthday, notes: notes }]);
+      if (aktuelleBearbeitungsId === null) {
+        // Neu anlegen
+        const { error } = await db
+          .from('persons')
+          .insert([{ user_id: user.id, name, birthday, notes }]);
 
-      if (error) {
-        alert("Fehler beim Speichern: " + error.message);
+        if (error) alert("Fehler beim Speichern: " + error.message);
       } else {
-        document.getElementById("personForm").reset();
-        ladePersonen();
+        // Aktualisieren
+        const { error } = await db
+          .from('persons')
+          .update({ name, birthday, notes })
+          .eq('id', aktuelleBearbeitungsId)
+          .eq('user_id', user.id);
+
+        if (error) {
+          alert("Fehler beim Aktualisieren: " + error.message);
+        } else {
+          aktuelleBearbeitungsId = null;
+          const submitBtn = document.querySelector("#personForm button[type='submit']");
+          submitBtn.textContent = "In Datenbank speichern";
+          submitBtn.classList.remove("btn-success");
+          submitBtn.classList.add("btn-primary");
+        }
       }
+
+      document.getElementById("personForm").reset();
+      ladePersonen();
     }
 
-    // 8. Button Zurück zur AppView
-      document.getElementById("btnBack").addEventListener("click", () => {
-        zeigeAnsicht("appView");
-        ladePersonen(); // Optional: Liste aktualisieren, falls Änderungen vorgenommen wurden
-      });
+    // 9. Button Zurück zur AppView
+    document.getElementById("btnBack").addEventListener("click", () => {
+      zeigeAnsicht("appView");
+      ladePersonen();
+    });
 
     // Beim Start der Seite ausführen
     document.addEventListener("DOMContentLoaded", pruefeLoginStatus);
