@@ -274,7 +274,16 @@
         "'": "&#39;"
       })[zeichen]);
     }
-
+    // HTML-Sonderzeichen in Datenbankinhalten absichern
+    function esc(text) {
+      return String(text ?? "").replace(/[&<>"']/g, zeichen => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;"
+      })[zeichen]);
+    }
     // 6. Nur die Personen des aktuell eingeloggten Nutzers abrufen
     async function ladePersonen() {
       const container = document.getElementById("personenListe");
