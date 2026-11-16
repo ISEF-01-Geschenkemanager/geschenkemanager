@@ -394,6 +394,122 @@
       ladePersonen();
     });
 
+    // Anlässe zu Personen
+    const ANLASS_FLAGS_ALS_ZAHL= true; // false falls fest wiederkehrend
+
+    function istFEST(a) {
+      return a.fest === true || a.fest === 1;
+    }
+
+    async function ladeAnlaesseFürPerson() {
+      const liste= document.getElementById("anlassListe");
+      const auswahl= document.getElementById("anlassAuswahl");
+      const btn= document.getElementById("btnAnlassHinzu");
+      
+      const { data: { user } } = await db.auth.getUser();
+      if (!user || !aktuellePersonId ) return;
+
+     const [alle, zuord] = await Promise.all([
+        db,from("occasions".select("*").or(`user_id.is.null,user_id.eq.${user.id}`)).order("name", { ascending: true }),
+        db.from("person_occasions").select("id, occasion_id").eq("person_id", aktuellePersonId)
+     ]);
+
+     if (alle.error || zuord.error) {
+        const msg = (alle.error || zuord.error).message;
+        liste.innerHTML = `<li class="list-group-item text-danger">Fehler ${esc(msg)}</li>`;
+        return;
+     }
+const anlaesse = alle.data || [];
+  const zugeordneteIds = new Set(zuord.data.map(z => z.occasion_id));
+  const zuordnungsId = new Map(zuord.data.map(z => [z.occasion_id, z.id]));
+
+  // Feste Anlässe immer anzeigen, eigene nur wenn zugeordnet
+  const sichtbar = anlaesse.filter(a => istFest(a) || zugeordneteIds.has(a.id));
+
+  liste.innerHTML = sichtbar.length === 0
+    ? `<li class="list-group-item text-muted">Keine Anlässe vorhanden.</li>`
+    : sichtbar.map(a => {
+        const datumText = a.datum ? ` (${new Date(a.datum).toLocaleDateString("de-DE")})` : "";
+        const rechts = istFest(a)
+          ? `<span class="badge bg-secondary">Fest</span>`
+          : `<span>
+               <span class="badge bg-info text-dark me-2">Eigener</span>
+               <button type="button" class="btn btn-sm btn-outline-danger"
+                 onclick="anlassEntfernen(${zuordnungsId.get(a.id)})">✕</button>
+             </span>`;
+        return `<li class="list-group-item d-flex justify-content-between align-items-center">
+                  <span>${esc(a.name)}${datumText}</span>${rechts}
+                </li>`;
+      }).join("");
+
+  // Dropdown: nur eigene Anlässe, die der Person noch nicht zugeordnet sind
+  const verfuegbar = anlaesse.filter(a => !istFest(a) && !zugeordneteIds.has(a.id));
+  auswahl.innerHTML = verfuegbar.length === 0
+    ? `<option value="">Keine weiteren Anlässe</option>`
+    : verfuegbar.map(a => `<option value="${a.id}">${esc(a.name)}</option>`).join("");
+  btn.disabled = verfuegbar.length === 0;
+}
+
+async function anlassZuordnen(anlassId) {
+  const { data: { user } } = await db.auth.getUser();
+  if (!user) return false;
+  const { error } = await db.from("person_occasions").insert([{
+    person_id: aktuellePersonId,
+    occasion_id: Number(anlassId),
+    user_id: user.id
+  }]);
+  if (error) {
+    alert("Fehler beim Zuordnen: " + error.message);
+    return false;
+  }
+  return true;
+}
+
+async function anlassEntfernen(zuordnungId) {
+  const { error } = await db.from("person_occasions").delete().eq("id", zuordnungId);
+  if (error) alert("Fehler beim Entfernen: " + error.message);
+  ladeAnlaesseFuerPerson();
+}
+
+// Vorhandenen Anlass der Person zuordnen
+document.getElementById("btnAnlassHinzu").addEventListener("click", async () => {
+  const anlassId = document.getElementById("anlassAuswahl").value;
+  if (!anlassId) return;
+  if (await anlassZuordnen(anlassId)) ladeAnlaesseFuerPerson();
+});
+
+// Neuen Anlass erstellen und der Person zuordnen
+document.getElementById("btnAnlassNeu").addEventListener("click", async () => {
+  const { data: { user } } = await db.auth.getUser();
+  if (!user) return;
+
+  const name = document.getElementById("neuerAnlassName").value.trim();
+  const datum = document.getElementById("neuerAnlassDatum").value || null;
+  const wiederkehrend = document.getElementById("neuerAnlassWiederkehrend").checked;
+
+  if (!name) return alert("Bitte einen Namen für den Anlass eingeben.");
+
+  const { data: neu, error } = await db
+    .from("occasions")
+    .insert([{
+      user_id: user.id,
+      name,
+      datum,
+      fest: ANLASS_FLAGS_ALS_ZAHL ? 0 : false,
+      wiederkehrend: ANLASS_FLAGS_ALS_ZAHL ? (wiederkehrend ? 1 : 0) : wiederkehrend
+    }])
+    .select()
+    .single();
+
+  if (error) return alert("Fehler beim Erstellen des Anlasses: " + error.message);
+
+  await anlassZuordnen(neu.id);
+  document.getElementById("neuerAnlassName").value = "";
+  document.getElementById("neuerAnlassDatum").value = "";
+  document.getElementById("neuerAnlassWiederkehrend").checked = false;
+  ladeAnlaesseFuerPerson();
+});
+
     // Beim Start der Seite ausführen
     document.addEventListener("DOMContentLoaded", pruefeLoginStatus);
   </script>
