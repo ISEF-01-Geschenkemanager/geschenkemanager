@@ -1,0 +1,23 @@
+{
+  "Technik & Elektronik": [
+    { "title": "Bluetooth-Kopfhörer", "note": "Kabellos für unterwegs" },
+    { "title": "Powerbank mit Schnellladefunktion", "note": "Praktisch für Reisen" },
+    { "title": "Smartwatch / Fitness-Tracker", "note": "Ideal für Sportbegeisterte" }
+  ],
+  "Bücher & Medien": [
+    { "title": "Aktueller Bestseller-Roman", "note": "Spannende Lektüre" },
+    { "title": "Hörbuch-Gutschein (3 Monate)", "note": "Für lange Autofahrten" }
+  ],
+  "Sport & Freizeit": [
+    { "title": "Isolier-Trinkflasche Edelstahl", "note": "Hält kalt und warm" },
+    { "title": "Gutschein für Kletterhalle / Outdoor-Shop", "note": "Gemeinsame Aktivität" }
+  ],
+  "Erlebnis & Gutschein": [
+    { "title": "Kinogutschein für zwei Personen", "note": "Inklusive Popcorn" },
+    { "title": "Wellness- oder Massage-Gutschein", "note": "Zum Entspannen" }
+  ],
+  "Sonstiges": [
+    { "title": "Hochwertiges Kaffee- oder Tee-Probierpaket", "note": "Für Genießer" },
+    { "title": "Personalisierte Fototasse", "note": "Persönliche Erinnerung" }
+  ]
+}
