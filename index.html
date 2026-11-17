@@ -356,6 +356,14 @@
       })[zeichen]);
     }
     
+    // Anlass einer Person zuordnen
+    async function ordneAnlassZu(personID, occasionID) {
+      const {error } = await db
+        .from('person_occasions')
+        .insert([{ person_id: personID, occasion_id: occasionID }]);
+      return error; //null, wenn erfolgreich
+    }
+    
     // 6. Nur die Personen des aktuell eingeloggten Nutzers abrufen
     async function ladePersonen() {
       const container = document.getElementById("personenListe");
