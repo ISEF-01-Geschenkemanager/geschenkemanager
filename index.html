@@ -14,8 +14,9 @@
     <div class="container d-flex justify-content-between">
       <span class="navbar-brand fw-bold text-primary">Geschenke-Manager</span>
       <!-- Wird nur angezeigt, wenn eingeloggt -->
-      <div id="navUserInfo" style="display: none;" class="align-items-center">
-        <span id="userEmailDisplay" class="text-muted me-3 small"></span>
+      <div id="navUserInfo" style="display: none;" class="align-items-center gap-2">
+        <button class="btn btn-primary btn-sm" onclick="oeffneGeschenkModal()">Geschenk anlegen</button>
+        <span id="userEmailDisplay" class="text-muted small d-none d-md-inline"></span>
         <button class="btn btn-outline-danger btn-sm" onclick="ausloggen()">Abmelden</button>
       </div>
     </div>
@@ -94,7 +95,10 @@
     <div id="personView" class="row g-4 d-none">
       <!-- Kopfbereich -->
       <div class="col-12">
-        <button id="btnBack" class="btn btn-outline-secondary mb-3">← Zurück zur Liste</button>
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <button id="btnBack" class="btn btn-outline-secondary">← Zurück zur Liste</button>
+          <button class="btn btn-primary" onclick="oeffneGeschenkModal(aktuellePersonId)">Geschenkidee für diese Person</button>
+        </div>
         
         <div class="card shadow-sm border-0">
           <div class="card-body">
@@ -140,7 +144,10 @@
       <!-- Rechte Spalte, Ideen und Geschenke -->
       <div class="col-md-8">
         <div class="card shadow-sm border-0 mb-4">
-          <div class="card-header bg-white fw-bold">Geschenkideen</div>
+          <div class="card-header bg-white fw-bold d-flex justify-content-between align-items-center">
+            <span>Geschenkideen</span>
+            <button class="btn btn-sm btn-outline-primary" onclick="oeffneGeschenkModal(aktuellePersonId)">+ Neue Idee</button>
+          </div>
           <ul id="geschenkideenListe" class="list-group list-group-flush"></ul>
         </div>
         <div class="card shadow-sm border-0">
@@ -150,6 +157,74 @@
       </div>
     </div>
   </main>
+
+  <!-- POPUP-FENSTER: Geschenkidee anlegen (für Header-Button UND Einzelansicht) -->
+  <div class="modal fade" id="giftCreateModal" tabindex="-1">
+    <div class="modal-dialog">
+      <div class="modal-content">
+        <form id="globalGiftForm" onsubmit="speichereGlobalesGeschenk(event)">
+          <div class="modal-header">
+            <h5 class="modal-title fw-bold">Neue Geschenkidee erfassen</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+          </div>
+          <div class="modal-body">
+            
+            <!-- Pflichtfeld 1: Vorhandene Person -->
+            <div class="mb-3">
+              <label class="form-label small fw-bold">Person *</label>
+              <select id="modalGiftPerson" class="form-select" required>
+                <option value="">Bitte Person wählen...</option>
+              </select>
+            </div>
+
+            <!-- Pflichtfeld 2: Bezeichnung (Text) -->
+            <div class="mb-3">
+              <label class="form-label small fw-bold">Bezeichnung (Geschenkidee) *</label>
+              <input type="text" id="modalGiftTitle" class="form-control" placeholder="z. B. Bluetooth-Kopfhörer" required>
+            </div>
+
+            <!-- Pflichtfeld 3: Geschenk-Kategorie -->
+            <div class="mb-3">
+              <label class="form-label small fw-bold">Geschenk-Kategorie *</label>
+              <select id="modalGiftCategory" class="form-select" onchange="zeigeJsonVorschlaege()" required>
+                <option value="">Bitte Kategorie wählen...</option>
+                <option value="Technik & Elektronik">Technik & Elektronik</option>
+                <option value="Bücher & Medien">Bücher & Medien</option>
+                <option value="Sport & Freizeit">Sport & Freizeit</option>
+                <option value="Erlebnis & Gutschein">Erlebnis & Gutschein</option>
+                <option value="Sonstiges">Sonstiges</option>
+              </select>
+            </div>
+
+            <!-- HIER ERSCHEINEN DIE VORSCHLÄGE AUS DER vorschlaege.json -->
+            <div id="jsonVorschlaegeBox" class="mb-3 p-2 bg-light rounded border d-none">
+              <div class="small fw-bold text-muted mb-2">Vorschläge aus Vorlagen-Katalog (Klick zum Übernehmen):</div>
+              <div id="jsonVorschlaegeListe" class="d-flex flex-wrap gap-1"></div>
+            </div>
+
+            <!-- Optional: Anlass -->
+            <div class="mb-3">
+              <label class="form-label small fw-bold">Anlass (optional)</label>
+              <select id="modalGiftOccasion" class="form-select">
+                <option value="">Kein Anlass zugeordnet</option>
+              </select>
+            </div>
+
+            <!-- Optional: Link -->
+            <div class="mb-3">
+              <label class="form-label small fw-bold">Link (optional)</label>
+              <input type="url" id="modalGiftLink" class="form-control" placeholder="https://...">
+            </div>
+
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Abbrechen</button>
+            <button type="submit" class="btn btn-primary btn-sm">Geschenkidee speichern</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
 
   <!-- Supabase und Bootstrap Skripte -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -161,8 +236,9 @@
     const SUPABASE_KEY = "sb_publishable_-ZUlaehtFJnXhxURCTkk2A_DEbKUmZg";
     const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
-    // Datensatz bearbeiten
+    // Datensatz bearbeiten & aktuell geöffnete Person merken
     let aktuelleBearbeitungsId = null;
+    let aktuellePersonId = null;
 
     // Ansichtwechsel-Funktion: Zeigt die gewünschte Ansicht und verbirgt die anderen
     const ansichten = ["authView", "appView", "personView"];
@@ -194,6 +270,7 @@
 
     // 2. Ansichtwechsel zwischen App und Personenansicht
     function zeigePersonenAnsicht(person) {
+      aktuellePersonId = person.id;
       zeigeAnsicht("personView");
 
       // Personendaten anzeigen
@@ -202,6 +279,10 @@
         ? new Date(person.birthday).toLocaleDateString("de-DE") 
         : "Nicht angegeben";
       document.getElementById("personNotes").textContent = person.notes || "-";
+
+      // Anlässe und Geschenke dieser Person laden
+      ladeAnlaesseFuerPerson();
+      ladeGeschenkeFuerPerson(person.id);
     }
 
     // Funktion Person öffnen für die View
@@ -264,7 +345,7 @@
       alert("Sie haben sich erfolgreich ausgeloggt.");
     }
 
-   // HTML-Sonderzeichen in Datenbankinhalten absichern
+// HTML-Sonderzeichen in Datenbankinhalten absichern
     function esc(text) {
       return String(text ?? "").replace(/[&<>"']/g, zeichen => ({
         "&": "&amp;",
@@ -274,16 +355,7 @@
         "'": "&#39;"
       })[zeichen]);
     }
-    // HTML-Sonderzeichen in Datenbankinhalten absichern
-    function esc(text) {
-      return String(text ?? "").replace(/[&<>"']/g, zeichen => ({
-        "&": "&amp;",
-        "<": "&lt;",
-        ">": "&gt;",
-        '"': "&quot;",
-        "'": "&#39;"
-      })[zeichen]);
-    }
+    
     // 6. Nur die Personen des aktuell eingeloggten Nutzers abrufen
     async function ladePersonen() {
       const container = document.getElementById("personenListe");
@@ -317,7 +389,8 @@
             <small class="text-muted">Geburtstag: ${p.birthday ? new Date(p.birthday).toLocaleDateString("de-DE") : "Nicht angegeben"} | Notiz: ${esc(p.notes) || "-"}</small>
           </div>
           <div>
-            <button type="button" class="btn btn-sm btn-outline-secondary me-2" onclick="starteBearbeitung(${p.id}, '${esc(p.name)}', '${p.birthday || ""}', '${esc(p.notes)}')">Bearbeiten</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary me-1" onclick="starteBearbeitung(${p.id}, '${esc(p.name)}', '${p.birthday || ""}', '${esc(p.notes)}')">Bearbeiten</button>
+            <button type="button" class="btn btn-sm btn-outline-danger me-2" onclick="loeschePerson(${p.id}, '${esc(p.name)}')">Löschen</button>
             <span class="badge bg-primary rounded-pill">ID: ${p.id}</span>
           </div>
         </li>
@@ -326,7 +399,7 @@
 
     // Klick auf eine Person: EINMAL registrieren, nicht in ladePersonen()
     document.getElementById("personenListe").addEventListener("click", (event) => {
-      // Wenn auf den "Bearbeiten"-Button geklickt wurde, NICHT die Detailansicht öffnen
+      // Wenn auf einen Button (Bearbeiten oder Löschen) geklickt wurde, NICHT die Detailansicht öffnen
       if (event.target.closest("button")) return;
 
       const eintrag = event.target.closest("li[data-id]");
@@ -390,128 +463,286 @@
 
     // 9. Button Zurück zur AppView
     document.getElementById("btnBack").addEventListener("click", () => {
+      aktuellePersonId = null;
       zeigeAnsicht("appView");
       ladePersonen();
     });
 
-    // Anlässe zu Personen
-    const ANLASS_FLAGS_ALS_ZAHL= true; // false falls fest wiederkehrend
+    // 10. Person löschen
+    async function loeschePerson(id, name) {
+      if (!confirm(`Möchtest du "${name}" wirklich löschen?`)) {
+        return;
+      }
 
-    function istFEST(a) {
-      return a.fest === true || a.fest === 1;
+      const { data: { user } } = await db.auth.getUser();
+      if (!user) return alert("Bitte zuerst einloggen!");
+
+      const { error } = await db
+        .from('persons')
+        .delete()
+        .eq('id', id)
+        .eq('user_id', user.id);
+
+      if (error) {
+        alert("Fehler beim Löschen: " + error.message);
+      } else {
+        if (aktuelleBearbeitungsId === id) {
+          aktuelleBearbeitungsId = null;
+          document.getElementById("personForm").reset();
+          const submitBtn = document.querySelector("#personForm button[type='submit']");
+          submitBtn.textContent = "In Datenbank speichern";
+          submitBtn.classList.remove("btn-success");
+          submitBtn.classList.add("btn-primary");
+        }
+        ladePersonen();
+      }
     }
 
-    async function ladeAnlaesseFürPerson() {
-      const liste= document.getElementById("anlassListe");
-      const auswahl= document.getElementById("anlassAuswahl");
-      const btn= document.getElementById("btnAnlassHinzu");
-      
-      const { data: { user } } = await db.auth.getUser();
-      if (!user || !aktuellePersonId ) return;
+    // 11. Passende Vorschläge im Modal anzeigen, sobald eine Kategorie gewählt wird
+    function zeigeJsonVorschlaege() {
+      const kategorie = document.getElementById("modalGiftCategory").value;
+      const box = document.getElementById("jsonVorschlaegeBox");
+      const liste = document.getElementById("jsonVorschlaegeListe");
 
-     const [alle, zuord] = await Promise.all([
-        db,from("occasions".select("*").or(`user_id.is.null,user_id.eq.${user.id}`)).order("name", { ascending: true }),
-        db.from("person_occasions").select("id, occasion_id").eq("person_id", aktuellePersonId)
-     ]);
+      const treffer = vorschlaegeMatrix[kategorie] || [];
 
-     if (alle.error || zuord.error) {
-        const msg = (alle.error || zuord.error).message;
-        liste.innerHTML = `<li class="list-group-item text-danger">Fehler ${esc(msg)}</li>`;
+      if (treffer.length === 0) {
+        box.classList.add("d-none");
+        liste.innerHTML = "";
         return;
-     }
-const anlaesse = alle.data || [];
-  const zugeordneteIds = new Set(zuord.data.map(z => z.occasion_id));
-  const zuordnungsId = new Map(zuord.data.map(z => [z.occasion_id, z.id]));
+      }
 
-  // Feste Anlässe immer anzeigen, eigene nur wenn zugeordnet
-  const sichtbar = anlaesse.filter(a => istFest(a) || zugeordneteIds.has(a.id));
+      box.classList.remove("d-none");
+      liste.innerHTML = treffer.map(item => `
+        <button type="button" class="btn btn-sm btn-outline-primary" 
+          onclick="uebernehmeVorschlag('${esc(item.title)}')">
+          + ${esc(item.title)}
+        </button>
+      `).join("");
+    }
 
-  liste.innerHTML = sichtbar.length === 0
-    ? `<li class="list-group-item text-muted">Keine Anlässe vorhanden.</li>`
-    : sichtbar.map(a => {
+    // 12. Angeklickten Vorschlag direkt in das Bezeichnungs-Feld übernehmen
+    function uebernehmeVorschlag(titel) {
+      document.getElementById("modalGiftTitle").value = titel;
+    }
+
+    // 13. Modal "Geschenk anlegen" öffnen (funktioniert vom Header UND aus der Einzelansicht!)
+    async function oeffneGeschenkModal(vorausgewaehltePersonId = null) {
+      const { data: { user } } = await db.auth.getUser();
+      if (!user) return alert("Bitte zuerst einloggen!");
+
+      // Vorhandene Personen des Nutzers laden
+      const { data: personen, error } = await db
+        .from('persons')
+        .select('id, name')
+        .eq('user_id', user.id)
+        .order('name', { ascending: true });
+
+      if (error || !personen || personen.length === 0) {
+        alert("Bitte lege zuerst mindestens eine Person an.");
+        return;
+      }
+
+      const personSelect = document.getElementById("modalGiftPerson");
+      personSelect.innerHTML = `<option value="">Bitte Person wählen...</option>` +
+        personen.map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join("");
+
+      // Vorhandene Anlässe laden
+      const { data: anlaesse } = await db
+        .from('occasions')
+        .select('id, name')
+        .or(`user_id.is.null,user_id.eq.${user.id}`)
+        .order('name', { ascending: true });
+
+      const occasionSelect = document.getElementById("modalGiftOccasion");
+      occasionSelect.innerHTML = `<option value="">Kein Anlass zugeordnet</option>` +
+        (anlaesse || []).map(a => `<option value="${a.id}">${esc(a.name)}</option>`).join("");
+
+      document.getElementById("globalGiftForm").reset();
+      document.getElementById("jsonVorschlaegeBox").classList.add("d-none");
+
+      // Wenn aus der Einzelansicht geöffnet (oder eine Person offen ist), diese direkt vorauswählen
+      const zielPerson = vorausgewaehltePersonId || aktuellePersonId;
+      if (zielPerson) {
+        personSelect.value = zielPerson;
+      }
+
+      new bootstrap.Modal(document.getElementById('giftCreateModal')).show();
+    }
+
+    // 14. Geschenkidee in Supabase speichern
+    async function speichereGlobalesGeschenk(event) {
+      event.preventDefault();
+
+      const person_id = Number(document.getElementById("modalGiftPerson").value);
+      const title = document.getElementById("modalGiftTitle").value.trim();
+      const category = document.getElementById("modalGiftCategory").value;
+      const occasion_id = document.getElementById("modalGiftOccasion").value || null;
+      const link = document.getElementById("modalGiftLink").value.trim() || null;
+
+      const { error } = await db
+        .from('gifts')
+        .insert([{
+          person_id: person_id,
+          title: title,
+          note: "Kategorie: " + category,
+          occasion_id: occasion_id ? Number(occasion_id) : null,
+          link: link,
+          status: 'idee'
+        }]);
+
+      if (error) {
+        alert("Fehler beim Speichern: " + error.message);
+      } else {
+        bootstrap.Modal.getInstance(document.getElementById('giftCreateModal')).hide();
+        // Wenn wir gerade in der Einzelansicht dieser Person sind, Liste sofort neu laden
+        if (aktuellePersonId === person_id) {
+          ladeGeschenkeFuerPerson(person_id);
+        }
+      }
+    }
+
+    // 15. Geschenkideen & verschenkte Geschenke in der Einzelansicht (personView) anzeigen
+    async function ladeGeschenkeFuerPerson(personId) {
+      const { data: gifts, error } = await db
+        .from('gifts')
+        .select('*, occasions(name)')
+        .eq('person_id', personId)
+        .order('created_at', { ascending: false });
+
+      if (error) return;
+
+      const ideenListe = document.getElementById("geschenkideenListe");
+      const verschenktListe = document.getElementById("verschenkteGeschenkeListe");
+
+      const ideen = (gifts || []).filter(g => g.status !== 'geschenkt');
+      const verschenkte = (gifts || []).filter(g => g.status === 'geschenkt');
+
+      ideenListe.innerHTML = ideen.length === 0
+        ? `<li class="list-group-item text-muted">Noch keine Geschenkideen gespeichert.</li>`
+        : ideen.map(g => `
+            <li class="list-group-item d-flex justify-content-between align-items-center">
+              <div>
+                <strong>${esc(g.title)}</strong>
+                ${g.occasions ? `<span class="badge bg-light text-dark border ms-1">${esc(g.occasions.name)}</span>` : ""}
+                ${g.link ? `<a href="${esc(g.link)}" target="_blank" class="ms-2 small">Link</a>` : ""}
+                <div class="small text-muted">${esc(g.note) || ""}</div>
+              </div>
+              <div>
+                <button type="button" class="btn btn-sm btn-outline-success me-1" onclick="alsGeschenktMarkieren(${g.id})">✓ Verschenkt</button>
+                <button type="button" class="btn btn-sm btn-outline-danger" onclick="loescheGeschenk(${g.id})">✕</button>
+              </div>
+            </li>
+          `).join("");
+
+      verschenktListe.innerHTML = verschenkte.length === 0
+        ? `<li class="list-group-item text-muted">Noch keine verschenkten Geschenke vorhanden.</li>`
+        : verschenkte.map(g => `
+            <li class="list-group-item d-flex justify-content-between align-items-center">
+              <div>
+                <strong>${esc(g.title)}</strong>
+                ${g.occasions ? `<span class="badge bg-light text-dark border ms-1">${esc(g.occasions.name)}</span>` : ""}
+                ${g.gift_date ? `<small class="text-muted ms-1">(am ${new Date(g.gift_date).toLocaleDateString("de-DE")})</small>` : ""}
+                <div class="small text-muted">${esc(g.note) || ""}</div>
+              </div>
+              <button type="button" class="btn btn-sm btn-outline-danger" onclick="loescheGeschenk(${g.id})">✕</button>
+            </li>
+          `).join("");
+    }
+
+    // Geschenkidee in "Verschenktes Geschenk" umwandeln
+    async function alsGeschenktMarkieren(giftId) {
+      const heute = new Date().toISOString().split('T')[0];
+      const { error } = await db
+        .from('gifts')
+        .update({ status: 'geschenkt', gift_date: heute })
+        .eq('id', giftId);
+
+      if (error) alert("Fehler: " + error.message);
+      else if (aktuellePersonId) ladeGeschenkeFuerPerson(aktuellePersonId);
+    }
+
+    // Geschenk / Idee löschen
+    async function loescheGeschenk(giftId) {
+      if (!confirm("Geschenkidee wirklich löschen?")) return;
+      const { error } = await db.from('gifts').delete().eq('id', giftId);
+      if (!error && aktuellePersonId) {
+        ladeGeschenkeFuerPerson(aktuellePersonId);
+      }
+    }
+    // 16. Anlässe laden und für die linke Karte in personView bereitstellen
+    async function ladeAnlaesseFuerPerson() {
+      const { data: { user } } = await db.auth.getUser();
+      if (!user) return;
+
+      const { data: anlaesse, error } = await db
+        .from('occasions')
+        .select('*')
+        .or(`user_id.is.null,user_id.eq.${user.id}`)
+        .order('name', { ascending: true });
+
+      if (error) return;
+
+      const anlassListe = document.getElementById("anlassListe");
+      const anlassAuswahl = document.getElementById("anlassAuswahl");
+
+      anlassListe.innerHTML = (anlaesse || []).map(a => {
         const datumText = a.datum ? ` (${new Date(a.datum).toLocaleDateString("de-DE")})` : "";
-        const rechts = istFest(a)
-          ? `<span class="badge bg-secondary">Fest</span>`
-          : `<span>
-               <span class="badge bg-info text-dark me-2">Eigener</span>
-               <button type="button" class="btn btn-sm btn-outline-danger"
-                 onclick="anlassEntfernen(${zuordnungsId.get(a.id)})">✕</button>
-             </span>`;
-        return `<li class="list-group-item d-flex justify-content-between align-items-center">
-                  <span>${esc(a.name)}${datumText}</span>${rechts}
-                </li>`;
+        const badge = a.fest === 1 
+          ? `<span class="badge bg-secondary">Fest</span>` 
+          : `<span class="badge bg-info text-dark">Eigener</span>`;
+        return `
+          <li class="list-group-item d-flex justify-content-between align-items-center">
+            <span>${esc(a.name)}${datumText}</span>
+            ${badge}
+          </li>
+        `;
       }).join("");
 
-  // Dropdown: nur eigene Anlässe, die der Person noch nicht zugeordnet sind
-  const verfuegbar = anlaesse.filter(a => !istFest(a) && !zugeordneteIds.has(a.id));
-  auswahl.innerHTML = verfuegbar.length === 0
-    ? `<option value="">Keine weiteren Anlässe</option>`
-    : verfuegbar.map(a => `<option value="${a.id}">${esc(a.name)}</option>`).join("");
-  btn.disabled = verfuegbar.length === 0;
-}
+      anlassAuswahl.innerHTML = (anlaesse || []).map(a => 
+        `<option value="${a.id}">${esc(a.name)}</option>`
+      ).join("");
+    }
 
-async function anlassZuordnen(anlassId) {
-  const { data: { user } } = await db.auth.getUser();
-  if (!user) return false;
-  const { error } = await db.from("person_occasions").insert([{
-    person_id: aktuellePersonId,
-    occasion_id: Number(anlassId),
-    user_id: user.id
-  }]);
-  if (error) {
-    alert("Fehler beim Zuordnen: " + error.message);
-    return false;
-  }
-  return true;
-}
+    // Button "Hinzufügen" (Vorhandenen Anlass direkt für neue Geschenkidee auswählen)
+    document.getElementById("btnAnlassHinzu").addEventListener("click", async () => {
+      const ausgewaehlterAnlass = document.getElementById("anlassAuswahl").value;
+      await oeffneGeschenkModal(aktuellePersonId);
+      if (ausgewaehlterAnlass) {
+        document.getElementById("modalGiftOccasion").value = ausgewaehlterAnlass;
+      }
+    });
 
-async function anlassEntfernen(zuordnungId) {
-  const { error } = await db.from("person_occasions").delete().eq("id", zuordnungId);
-  if (error) alert("Fehler beim Entfernen: " + error.message);
-  ladeAnlaesseFuerPerson();
-}
+   // Button "Erstellen und zuordnen" (Neuen Anlass in Supabase anlegen)
+    document.getElementById("btnAnlassNeu").addEventListener("click", async () => {
+      const { data: { user } } = await db.auth.getUser();
+      if (!user) return;
 
-// Vorhandenen Anlass der Person zuordnen
-document.getElementById("btnAnlassHinzu").addEventListener("click", async () => {
-  const anlassId = document.getElementById("anlassAuswahl").value;
-  if (!anlassId) return;
-  if (await anlassZuordnen(anlassId)) ladeAnlaesseFuerPerson();
-});
+      const name = document.getElementById("neuerAnlassName").value.trim();
+      const datum = document.getElementById("neuerAnlassDatum").value || null;
+      const wiederkehrend = document.getElementById("neuerAnlassWiederkehrend").checked ? 1 : 0;
 
-// Neuen Anlass erstellen und der Person zuordnen
-document.getElementById("btnAnlassNeu").addEventListener("click", async () => {
-  const { data: { user } } = await db.auth.getUser();
-  if (!user) return;
+      if (!name) return alert("Bitte einen Namen für den Anlass eingeben.");
 
-  const name = document.getElementById("neuerAnlassName").value.trim();
-  const datum = document.getElementById("neuerAnlassDatum").value || null;
-  const wiederkehrend = document.getElementById("neuerAnlassWiederkehrend").checked;
+      const { error } = await db
+        .from('occasions')
+        .insert([{ user_id: user.id, name, fest: 0, wiederkehrend, datum }]);
 
-  if (!name) return alert("Bitte einen Namen für den Anlass eingeben.");
-
-  const { data: neu, error } = await db
-    .from("occasions")
-    .insert([{
-      user_id: user.id,
-      name,
-      datum,
-      fest: ANLASS_FLAGS_ALS_ZAHL ? 0 : false,
-      wiederkehrend: ANLASS_FLAGS_ALS_ZAHL ? (wiederkehrend ? 1 : 0) : wiederkehrend
-    }])
-    .select()
-    .single();
-
-  if (error) return alert("Fehler beim Erstellen des Anlasses: " + error.message);
-
-  await anlassZuordnen(neu.id);
-  document.getElementById("neuerAnlassName").value = "";
-  document.getElementById("neuerAnlassDatum").value = "";
-  document.getElementById("neuerAnlassWiederkehrend").checked = false;
-  ladeAnlaesseFuerPerson();
-});
+      if (error) {
+        alert("Fehler beim Erstellen des Anlasses: " + error.message);
+      } else {
+        document.getElementById("neuerAnlassName").value = "";
+        document.getElementById("neuerAnlassDatum").value = "";
+        document.getElementById("neuerAnlassWiederkehrend").checked = false;
+        ladeAnlaesseFuerPerson();
+      }
+    });
 
     // Beim Start der Seite ausführen
-    document.addEventListener("DOMContentLoaded", pruefeLoginStatus);
+    document.addEventListener("DOMContentLoaded", () => {
+      pruefeLoginStatus();
+      ladeVorschlaegeJson();
+    });
   </script>
 </body>
 </html>
