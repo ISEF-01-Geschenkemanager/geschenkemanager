@@ -428,10 +428,10 @@
       submitBtn.classList.add("btn-success");
     }
 
-    // 8. Person speichern (Neu anlegen oder Aktualisieren)
+     // 8. Person speichern (Neu anlegen oder Aktualisieren)
     async function speicherePerson(event) {
       event.preventDefault();
-      
+
       const { data: { user } } = await db.auth.getUser();
       if (!user) return alert("Bitte zuerst einloggen!");
 
@@ -440,12 +440,18 @@
       const notes = document.getElementById("notesInput").value;
 
       if (aktuelleBearbeitungsId === null) {
-        // Neu anlegen
-        const { error } = await db
+        // Neu anlegen – .select('id').single() liefert die ID der neuen Person zurück
+        const { data: neuePerson, error } = await db
           .from('persons')
-          .insert([{ user_id: user.id, name, birthday, notes }]);
+          .insert([{ user_id: user.id, name, birthday, notes }])
+          .select('id')
+          .single();
 
-        if (error) alert("Fehler beim Speichern: " + error.message);
+        if (error) {
+          alert("Fehler beim Speichern: " + error.message);
+        } else {
+          await ordneFesteAnlaesseZu(neuePerson.id);
+        }
       } else {
         // Aktualisieren
         const { error } = await db
@@ -468,7 +474,6 @@
       document.getElementById("personForm").reset();
       ladePersonen();
     }
-
     // 9. Button Zurück zur AppView
     document.getElementById("btnBack").addEventListener("click", () => {
       aktuellePersonId = null;
@@ -743,40 +748,70 @@ async function ladeAnlaesseFuerPerson() {
     ? `<option value="">Keine weiteren Anlässe vorhanden</option>`
     : frei.map(a => `<option value="${a.id}">${esc(a.name)}</option>`).join("");
   document.getElementById("btnAnlassHinzu").disabled = frei.length === 0;
+}// Abwählen: Klick auf "Abwählen" in der Anlassliste (Event Delegation, einmal registriert)
+document.getElementById("anlassListe").addEventListener("click", async (event) => {
+  const btn = event.target.closest("button[data-zuordnung-id]");
+  if (!btn) return;
+
+  // Es wird nur die Zuordnung gelöscht – der Anlass und die Geschenkideen bleiben bestehen
+  const { error } = await db
+    .from('person_occasions')
+    .delete()
+    .eq('id', Number(btn.dataset.zuordnungId));
+
+  if (error) return alert("Fehler beim Abwählen: " + error.message);
+  ladeAnlaesseFuerPerson();
+});
+
+// Vorhandenen Anlass hinzufügen
+document.getElementById("btnAnlassHinzu").addEventListener("click", async () => {
+  const occasionId = Number(document.getElementById("anlassAuswahl").value);
+  if (!occasionId || !aktuellePersonId) return;
+
+  const error = await ordneAnlassZu(aktuellePersonId, occasionId);
+  if (error) return alert("Fehler beim Zuordnen: " + error.message);
+  ladeAnlaesseFuerPerson();
+});
+
+// Neuen Anlass erstellen und direkt dieser Person zuordnen
+document.getElementById("btnAnlassNeu").addEventListener("click", async () => {
+  const { data: { user } } = await db.auth.getUser();
+  if (!user || !aktuellePersonId) return;
+
+  const name = document.getElementById("neuerAnlassName").value.trim();
+  const datum = document.getElementById("neuerAnlassDatum").value || null;
+  const wiederkehrend = document.getElementById("neuerAnlassWiederkehrend").checked ? 1 : 0;
+
+  if (!name) return alert("Bitte einen Namen für den Anlass eingeben.");
+
+  // Schritt 1: Anlass anlegen. .select('id').single() liefert die neue ID zurück
+  const { data: neuerAnlass, error } = await db
+    .from('occasions')
+    .insert([{ user_id: user.id, name, fest: 0, wiederkehrend, datum }])
+    .select('id')
+    .single();
+
+  if (error) return alert("Fehler beim Erstellen des Anlasses: " + error.message);
+
+  // Schritt 2: Anlass dieser Person zuordnen
+  const fehlerZuordnung = await ordneAnlassZu(aktuellePersonId, neuerAnlass.id);
+  if (fehlerZuordnung) alert("Anlass wurde erstellt, aber die Zuordnung ist fehlgeschlagen: " + fehlerZuordnung.message);
+
+  document.getElementById("neuerAnlassName").value = "";
+  document.getElementById("neuerAnlassDatum").value = "";
+  document.getElementById("neuerAnlassWiederkehrend").checked = false;
+  ladeAnlaesseFuerPerson();
+});
+// Ordnet einer Person alle festen Anlässe zu (Geburtstag, Weihnachten)
+async function ordneFesteAnlaesseZu(personId) {
+  const { data: feste, error } = await db.from('occasions').select('id').eq('fest', 1);
+  if (error || !feste || feste.length === 0) return;
+
+  // Mehrere Zeilen mit einem einzigen insert
+  const zeilen = feste.map(a => ({ person_id: personId, occasion_id: a.id }));
+  const { error: fehler2 } = await db.from('person_occasions').insert(zeilen);
+  if (fehler2) alert("Feste Anlässe konnten nicht zugeordnet werden: " + fehler2.message);
 }
-    // Button "Hinzufügen" (Vorhandenen Anlass direkt für neue Geschenkidee auswählen)
-    document.getElementById("btnAnlassHinzu").addEventListener("click", async () => {
-      const ausgewaehlterAnlass = document.getElementById("anlassAuswahl").value;
-      await oeffneGeschenkModal(aktuellePersonId);
-      if (ausgewaehlterAnlass) {
-        document.getElementById("modalGiftOccasion").value = ausgewaehlterAnlass;
-      }
-    });
-
-   // Button "Erstellen und zuordnen" (Neuen Anlass in Supabase anlegen)
-    document.getElementById("btnAnlassNeu").addEventListener("click", async () => {
-      const { data: { user } } = await db.auth.getUser();
-      if (!user) return;
-
-      const name = document.getElementById("neuerAnlassName").value.trim();
-      const datum = document.getElementById("neuerAnlassDatum").value || null;
-      const wiederkehrend = document.getElementById("neuerAnlassWiederkehrend").checked ? 1 : 0;
-
-      if (!name) return alert("Bitte einen Namen für den Anlass eingeben.");
-
-      const { error } = await db
-        .from('occasions')
-        .insert([{ user_id: user.id, name, fest: 0, wiederkehrend, datum }]);
-
-      if (error) {
-        alert("Fehler beim Erstellen des Anlasses: " + error.message);
-      } else {
-        document.getElementById("neuerAnlassName").value = "";
-        document.getElementById("neuerAnlassDatum").value = "";
-        document.getElementById("neuerAnlassWiederkehrend").checked = false;
-        ladeAnlaesseFuerPerson();
-      }
-    });
 
     // Beim Start der Seite ausführen
     document.addEventListener("DOMContentLoaded", () => {
