@@ -363,7 +363,7 @@
         .insert([{ person_id: personID, occasion_id: occasionID }]);
       return error; //null, wenn erfolgreich
     }
-    
+
     // 6. Nur die Personen des aktuell eingeloggten Nutzers abrufen
     async function ladePersonen() {
       const container = document.getElementById("personenListe");
@@ -678,40 +678,72 @@
         ladeGeschenkeFuerPerson(aktuellePersonId);
       }
     }
-    // 16. Anlässe laden und für die linke Karte in personView bereitstellen
-    async function ladeAnlaesseFuerPerson() {
-      const { data: { user } } = await db.auth.getUser();
-      if (!user) return;
+    // 16. Anlässe der aktuellen Person anzeigen + Dropdown mit noch freien Anlässen füllen
+async function ladeAnlaesseFuerPerson() {
+  const personId = aktuellePersonId;           // merken, für Schutz gegen "zu späte" Antworten
+  const { data: { user } } = await db.auth.getUser();
+  if (!user || !personId) return;
 
-      const { data: anlaesse, error } = await db
-        .from('occasions')
-        .select('*')
-        .or(`user_id.is.null,user_id.eq.${user.id}`)
-        .order('name', { ascending: true });
+  // (a) Alle Anlässe, die dieser Person zugeordnet sind
+  const { data: zuordnungen, error: fehlerZ } = await db
+    .from('person_occasions')
+    .select('id, occasion_id, occasions(id, name, datum, fest, wiederkehrend)')
+    .eq('person_id', personId);
 
-      if (error) return;
+  // (b) Alle Anlässe, die der Nutzer verwenden darf (feste (Weihnachten Geburtstag) = user_id leer, eigene = seine ID)
+  const { data: alleAnlaesse, error: fehlerA } = await db
+    .from('occasions')
+    .select('id, name')
+    .or(`user_id.is.null,user_id.eq.${user.id}`)
+    .order('name', { ascending: true });
 
-      const anlassListe = document.getElementById("anlassListe");
-      const anlassAuswahl = document.getElementById("anlassAuswahl");
+  // Überprüfung ob Person und aktuelle Person noch übereinstimmen, falls die Antwort zu spät kommt
+  if (personId !== aktuellePersonId) return;
 
-      anlassListe.innerHTML = (anlaesse || []).map(a => {
+  const anlassListe = document.getElementById("anlassListe");
+  const anlassAuswahl = document.getElementById("anlassAuswahl");
+
+  //Fehlerausgabe, falls Datenbankfehler auftritt
+  if (fehlerZ || fehlerA) {
+    anlassListe.innerHTML = `<li class="list-group-item text-danger">Anlässe konnten nicht geladen werden: ${esc((fehlerZ || fehlerA).message)}</li>`;
+    return;
+  }
+
+  // Liste der gewählten Anlässe: feste zuerst, dann alphabetisch
+  const sortiert = zuordnungen
+    .filter(z => z.occasions)
+    .sort((a, b) => (b.occasions.fest - a.occasions.fest)
+      || a.occasions.name.localeCompare(b.occasions.name, "de"));
+
+  anlassListe.innerHTML = sortiert.length === 0
+    ? `<li class="list-group-item text-muted">Keine Anlässe ausgewählt.</li>`
+    : sortiert.map(z => {
+        const a = z.occasions;
         const datumText = a.datum ? ` (${new Date(a.datum).toLocaleDateString("de-DE")})` : "";
-        const badge = a.fest === 1 
-          ? `<span class="badge bg-secondary">Fest</span>` 
+        const jaehrlich = a.wiederkehrend === 1 ? ` <small class="text-muted">jährlich</small>` : "";
+        const badge = a.fest === 1
+          ? `<span class="badge bg-secondary">Fest</span>`
           : `<span class="badge bg-info text-dark">Eigener</span>`;
         return `
           <li class="list-group-item d-flex justify-content-between align-items-center">
-            <span>${esc(a.name)}${datumText}</span>
-            ${badge}
-          </li>
-        `;
+            <span>${esc(a.name)}${datumText}${jaehrlich}</span>
+            <span>
+              ${badge}
+              <button type="button" class="btn btn-sm btn-outline-danger ms-2"
+                data-zuordnung-id="${z.id}">Abwählen</button>
+            </span>
+          </li>`;
       }).join("");
 
-      anlassAuswahl.innerHTML = (anlaesse || []).map(a => 
-        `<option value="${a.id}">${esc(a.name)}</option>`
-      ).join("");
-    }
+  // Dropdown: nur Anlässe, die die Person noch NICHT hat
+  const gewaehlteIds = new Set(zuordnungen.map(z => z.occasion_id));
+  const frei = alleAnlaesse.filter(a => !gewaehlteIds.has(a.id));
 
+  anlassAuswahl.innerHTML = frei.length === 0
+    ? `<option value="">Keine weiteren Anlässe vorhanden</option>`
+    : frei.map(a => `<option value="${a.id}">${esc(a.name)}</option>`).join("");
+  document.getElementById("btnAnlassHinzu").disabled = frei.length === 0;
+}
     // Button "Hinzufügen" (Vorhandenen Anlass direkt für neue Geschenkidee auswählen)
     document.getElementById("btnAnlassHinzu").addEventListener("click", async () => {
       const ausgewaehlterAnlass = document.getElementById("anlassAuswahl").value;
