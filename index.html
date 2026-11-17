@@ -673,71 +673,81 @@
     // 16. Anlässe laden und für die linke Karte in personView bereitstellen
     async function ladeAnlaesseFuerPerson() {
       const { data: { user } } = await db.auth.getUser();
-      if (!user) return;
+      if (!user || !aktuellePersonId) return;
 
-      const { data: anlaesse, error } = await db
+      // A: Nur die dieser Person zugeordneten Anlässe laden (über person_occasions)
+      const { data: zugeordnete } = await db
+        .from('person_occasions')
+        .select('id, occasions(id, name, fest, datum)')
+        .eq('person_id', aktuellePersonId);
+
+      document.getElementById("anlassListe").innerHTML = (zugeordnete || []).length === 0
+        ? `<li class="list-group-item text-muted">Noch keine Anlässe zugeordnet.</li>`
+        : zugeordnete.map(eintrag => {
+            const a = eintrag.occasions;
+            return `
+              <li class="list-group-item d-flex justify-content-between align-items-center">
+                <span>${esc(a.name)}</span>
+                <div>
+                  <span class="badge bg-${a.fest ? 'secondary' : 'info text-dark'} me-1">${a.fest ? 'Fest' : 'Eigener'}</span>
+                  <button type="button" class="btn btn-sm btn-outline-danger py-0 px-1" onclick="entfernePersonAnlass(${eintrag.id})">✕</button>
+                </div>
+              </li>`;
+          }).join("");
+
+      // B: Alle verfügbaren Anlässe für das Auswahl-Dropdown laden
+      const { data: alleAnlaesse } = await db
         .from('occasions')
-        .select('*')
+        .select('id, name')
         .or(`user_id.is.null,user_id.eq.${user.id}`)
-        .order('name', { ascending: true });
+        .order('name');
 
-      if (error) return;
-
-      const anlassListe = document.getElementById("anlassListe");
-      const anlassAuswahl = document.getElementById("anlassAuswahl");
-
-      anlassListe.innerHTML = (anlaesse || []).map(a => {
-        const datumText = a.datum ? ` (${new Date(a.datum).toLocaleDateString("de-DE")})` : "";
-        const badge = a.fest === 1 
-          ? `<span class="badge bg-secondary">Fest</span>` 
-          : `<span class="badge bg-info text-dark">Eigener</span>`;
-        return `
-          <li class="list-group-item d-flex justify-content-between align-items-center">
-            <span>${esc(a.name)}${datumText}</span>
-            ${badge}
-          </li>
-        `;
-      }).join("");
-
-      anlassAuswahl.innerHTML = (anlaesse || []).map(a => 
+      document.getElementById("anlassAuswahl").innerHTML = (alleAnlaesse || []).map(a =>
         `<option value="${a.id}">${esc(a.name)}</option>`
       ).join("");
     }
 
-    // Button "Hinzufügen" (Vorhandenen Anlass direkt für neue Geschenkidee auswählen)
-    document.getElementById("btnAnlassHinzu").addEventListener("click", async () => {
-      const ausgewaehlterAnlass = document.getElementById("anlassAuswahl").value;
-      await oeffneGeschenkModal(aktuellePersonId);
-      if (ausgewaehlterAnlass) {
-        document.getElementById("modalGiftOccasion").value = ausgewaehlterAnlass;
-      }
-    });
+    // Vorhandenen Anlass dieser Person zuordnen
+    document.getElementById("btnAnlassHinzu").onclick = async () => {
+      const occasion_id = Number(document.getElementById("anlassAuswahl").value);
+      if (!occasion_id || !aktuellePersonId) return;
 
-   // Button "Erstellen und zuordnen" (Neuen Anlass in Supabase anlegen)
-    document.getElementById("btnAnlassNeu").addEventListener("click", async () => {
+      const { error } = await db.from('person_occasions').insert([{ person_id: aktuellePersonId, occasion_id }]);
+      if (error && error.code !== '23505') alert("Fehler: " + error.message); // 23505 = bereits zugeordnet
+      ladeAnlaesseFuerPerson();
+    };
+
+    // Neuen Anlass erstellen UND direkt dieser Person zuordnen
+    document.getElementById("btnAnlassNeu").onclick = async () => {
       const { data: { user } } = await db.auth.getUser();
-      if (!user) return;
-
       const name = document.getElementById("neuerAnlassName").value.trim();
-      const datum = document.getElementById("neuerAnlassDatum").value || null;
-      const wiederkehrend = document.getElementById("neuerAnlassWiederkehrend").checked ? 1 : 0;
+      if (!name) return alert("Bitte Namen eingeben.");
 
-      if (!name) return alert("Bitte einen Namen für den Anlass eingeben.");
+      // 1. Neuen Anlass anlegen und dessen ID zurückgeben (.select().single())
+      const { data: neuerAnlass, error } = await db.from('occasions').insert([{
+        user_id: user.id, name, fest: 0,
+        datum: document.getElementById("neuerAnlassDatum").value || null,
+        wiederkehrend: document.getElementById("neuerAnlassWiederkehrend").checked ? 1 : 0
+      }]).select().single();
 
-      const { error } = await db
-        .from('occasions')
-        .insert([{ user_id: user.id, name, fest: 0, wiederkehrend, datum }]);
+      if (error) return alert("Fehler: " + error.message);
 
-      if (error) {
-        alert("Fehler beim Erstellen des Anlasses: " + error.message);
-      } else {
-        document.getElementById("neuerAnlassName").value = "";
-        document.getElementById("neuerAnlassDatum").value = "";
-        document.getElementById("neuerAnlassWiederkehrend").checked = false;
-        ladeAnlaesseFuerPerson();
-      }
-    });
+      // 2. Diesen neuen Anlass direkt der aktuellen Person zuordnen
+      await db.from('person_occasions').insert([{ person_id: aktuellePersonId, occasion_id: neuerAnlass.id }]);
 
+      document.getElementById("neuerAnlassName").value = "";
+      document.getElementById("neuerAnlassDatum").value = "";
+      document.getElementById("neuerAnlassWiederkehrend").checked = false;
+      ladeAnlaesseFuerPerson();
+    };
+
+    // Anlass von dieser Person wieder entfernen (abwählbar)
+    async function entfernePersonAnlass(zuordnungsId) {
+      await db.from('person_occasions').delete().eq('id', zuordnungsId);
+      ladeAnlaesseFuerPerson();
+    }
+
+    
     // Beim Start der Seite ausführen
     document.addEventListener("DOMContentLoaded", () => {
       pruefeLoginStatus();
