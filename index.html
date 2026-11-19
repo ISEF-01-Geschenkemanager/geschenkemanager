@@ -138,6 +138,15 @@
             </div>
             <button id="btnAnlassNeu" class="btn btn-primary w-100" type="button">Erstellen und zuordnen</button>
           </div>
+          <!-- NEU: Eigene Anlässe löschen -->
+          <div class="card-body border-top">
+            <h6>Eigene Anlässe löschen</h6>
+            <p class="small text-muted mb-2">Entfernt den Anlass bei allen Personen. Geburtstag und Weihnachten können nicht gelöscht werden.</p>
+            <ul id="eigeneAnlaesseListe" class="list-group list-group-flush"></ul>
+          </div>
+
+        </div>
+      </div>
         </div>
       </div>
         
@@ -698,7 +707,7 @@ async function ladeAnlaesseFuerPerson() {
   // (b) Alle Anlässe, die der Nutzer verwenden darf (feste (Weihnachten Geburtstag) = user_id leer, eigene = seine ID)
   const { data: alleAnlaesse, error: fehlerA } = await db
     .from('occasions')
-    .select('id, name')
+    .select('id, name,fest')
     .or(`user_id.is.null,user_id.eq.${user.id}`)
     .order('name', { ascending: true });
 
@@ -748,7 +757,20 @@ async function ladeAnlaesseFuerPerson() {
     ? `<option value="">Keine weiteren Anlässe vorhanden</option>`
     : frei.map(a => `<option value="${a.id}">${esc(a.name)}</option>`).join("");
   document.getElementById("btnAnlassHinzu").disabled = frei.length === 0;
-}// Abwählen: Klick auf "Abwählen" in der Anlassliste (Event Delegation, einmal registriert)
+
+  // Eigene Anlässe (fest = 0) zum Löschen anbieten – Geburtstag/Weihnachten erscheinen hier nie
+  const eigene = alleAnlaesse.filter(a => a.fest !== 1);
+  document.getElementById("eigeneAnlaesseListe").innerHTML = eigene.length === 0
+    ? `<li class="list-group-item px-0 text-muted small">Keine eigenen Anlässe vorhanden.</li>`
+    : eigene.map(a => `
+        <li class="list-group-item px-0 d-flex justify-content-between align-items-center">
+          <span>${esc(a.name)}</span>
+          <button type="button" class="btn btn-sm btn-outline-danger"
+            data-loesche-anlass-id="${a.id}"
+            data-loesche-anlass-name="${esc(a.name)}">Löschen</button>
+        </li>`).join("");
+}
+// Abwählen: Klick auf "Abwählen" in der Anlassliste (Event Delegation, einmal registriert)
 document.getElementById("anlassListe").addEventListener("click", async (event) => {
   const btn = event.target.closest("button[data-zuordnung-id]");
   if (!btn) return;
@@ -802,6 +824,53 @@ document.getElementById("btnAnlassNeu").addEventListener("click", async () => {
   document.getElementById("neuerAnlassWiederkehrend").checked = false;
   ladeAnlaesseFuerPerson();
 });
+// Eigenen Anlass endgültig löschen (bei allen Personen)
+document.getElementById("eigeneAnlaesseListe").addEventListener("click", async (event) => {
+  const btn = event.target.closest("button[data-loesche-anlass-id]");
+  if (!btn) return;
+
+  const anlassId = Number(btn.dataset.loescheAnlassId);
+  const anlassName = btn.dataset.loescheAnlassName;
+
+  const { data: { user } } = await db.auth.getUser();
+  if (!user) return;
+
+  // Wie viele Geschenke hängen an diesem Anlass? (nur für die Rückfrage)
+  const { count } = await db
+    .from('gifts')
+    .select('id', { count: 'exact', head: true })
+    .eq('occasion_id', anlassId);
+
+  const hinweis = count > 0
+    ? `\n\n${count} Geschenk(e)/Idee(n) bleiben erhalten, verlieren aber die Zuordnung zu diesem Anlass.`
+    : "";
+  if (!confirm(`Anlass "${anlassName}" bei allen Personen löschen?${hinweis}`)) return;
+
+  // 1. Geschenke vom Anlass lösen, damit sie erhalten bleiben
+  const { error: fehlerG } = await db
+    .from('gifts')
+    .update({ occasion_id: null })
+    .eq('occasion_id', anlassId);
+  if (fehlerG) return alert("Fehler bei den Geschenken: " + fehlerG.message);
+
+  // 2. Anlass löschen. .select('id') liefert die tatsächlich gelöschten Zeilen zurück
+  const { data: geloescht, error } = await db
+    .from('occasions')
+    .delete()
+    .eq('id', anlassId)
+    .eq('user_id', user.id)
+    .eq('fest', 0)
+    .select('id');
+
+  if (error) return alert("Fehler beim Löschen: " + error.message);
+  if (!geloescht || geloescht.length === 0) {
+    return alert("Der Anlass wurde nicht gelöscht (fehlende Berechtigung in der Datenbank).");
+  }
+
+  ladeAnlaesseFuerPerson();
+  if (aktuellePersonId) ladeGeschenkeFuerPerson(aktuellePersonId);
+});
+
 // Ordnet einer Person alle festen Anlässe zu (Geburtstag, Weihnachten)
 async function ordneFesteAnlaesseZu(personId) {
   const { data: feste, error } = await db.from('occasions').select('id').eq('fest', 1);
