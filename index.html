@@ -244,9 +244,10 @@
     const SUPABASE_KEY = "sb_publishable_-ZUlaehtFJnXhxURCTkk2A_DEbKUmZg";
     const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
-    // Datensatz bearbeiten & aktuell geöffnete Person merken
+    // Datensatz bearbeiten & aktuell geöffnete Person merken, Globale Variable Personenname
     let aktuelleBearbeitungsId = null;
     let aktuellePersonId = null;
+    let personenCache = []; // Cache für Personen, um Namen mit Apostroph vollständig anzunehmen
 
     // Ansichtwechsel-Funktion: Zeigt die gewünschte Ansicht und verbirgt die anderen
     const ansichten = ["authView", "appView", "personView"];
@@ -391,6 +392,8 @@
         return;
       }
 
+      personenCache = data; // Cache aktualisieren, für ganzen Personennamen (gegen Bug mit Apostrophen)
+
       if (data.length === 0) {
         container.innerHTML = `<li class="list-group-item text-muted">Noch keine eigenen Personen gespeichert.</li>`;
         return;
@@ -405,23 +408,33 @@
             <small class="text-muted">Geburtstag: ${p.birthday ? new Date(p.birthday).toLocaleDateString("de-DE") : "Nicht angegeben"} | Notiz: ${esc(p.notes) || "-"}</small>
           </div>
           <div>
-            <button type="button" class="btn btn-sm btn-outline-secondary me-1" onclick="starteBearbeitung(${p.id}, '${esc(p.name)}', '${p.birthday || ""}', '${esc(p.notes)}')">Bearbeiten</button>
-            <button type="button" class="btn btn-sm btn-outline-danger me-2" onclick="loeschePerson(${p.id}, '${esc(p.name)}')">Löschen</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary me-1" data-aktion="bearbeiten" data-id="${p.id}">Bearbeiten</button>
+            <button type="button" class="btn btn-sm btn-outline-danger me-2" data-aktion="loeschen" data-id="${p.id}">Löschen</button>
             <span class="badge bg-primary rounded-pill">ID: ${p.id}</span>
           </div>
         </li>
       `).join("");
     }
 
-    // Klick auf eine Person: EINMAL registrieren, nicht in ladePersonen()
-    document.getElementById("personenListe").addEventListener("click", (event) => {
-      // Wenn auf einen Button (Bearbeiten oder Löschen) geklickt wurde, NICHT die Detailansicht öffnen
-      if (event.target.closest("button")) return;
+   document.getElementById("personenListe").addEventListener("click", (event) => {
+  // Klick auf Bearbeiten/Löschen: Person über die ID aus dem Cache holen
+  const btn = event.target.closest("button[data-aktion]");
+  if (btn) {
+    const person = personenCache.find(p => p.id === Number(btn.dataset.id));
+    if (!person) return;
+    if (btn.dataset.aktion === "bearbeiten") {
+      starteBearbeitung(person.id, person.name, person.birthday || "", person.notes || "");
+    } else if (btn.dataset.aktion === "loeschen") {
+      loeschePerson(person.id, person.name);
+    }
+    return;
+  }
 
-      const eintrag = event.target.closest("li[data-id]");
-      if (!eintrag) return;
-      oeffnePerson(Number(eintrag.dataset.id));
-    });
+  // Klick auf den Rest der Zeile: Personenansicht öffnen
+  const eintrag = event.target.closest("li[data-id]");
+  if (!eintrag) return;
+  oeffnePerson(Number(eintrag.dataset.id));
+  });
 
     // 7. Bearbeitung starten 
     function starteBearbeitung(id, name, birthday, notes) {
