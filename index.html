@@ -887,17 +887,6 @@
       if (fehler2) alert("Feste Anlässe konnten nicht zugeordnet werden: " + fehler2.message);
     }
 
-// Ordnet einer Person alle festen Anlässe zu (Geburtstag, Weihnachten)
-async function ordneFesteAnlaesseZu(personId) {
-  const { data: feste, error } = await db.from('occasions').select('id').eq('fest', 1);
-  if (error || !feste || feste.length === 0) return;
-
-  // Mehrere Zeilen mit einem einzigen insert
-  const zeilen = feste.map(a => ({ person_id: personId, occasion_id: a.id }));
-  const { error: fehler2 } = await db.from('person_occasions').insert(zeilen);
-  if (fehler2) alert("Feste Anlässe konnten nicht zugeordnet werden: " + fehler2.message);
-}
-
     // Beim Start der Seite ausführen
     document.addEventListener("DOMContentLoaded", () => {
       pruefeLoginStatus();
