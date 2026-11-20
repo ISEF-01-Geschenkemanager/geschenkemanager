@@ -117,12 +117,12 @@
         </div>  
       </div>
 
-      <!-- Linke Spalte Anlässe abwählbar, Neuen Anlass hinzufügen, vorhandenen Anlass hinzufügen -->
+<!-- Linke Spalte Anlässe abwählbar, Neuen Anlass hinzufügen, vorhandenen Anlass hinzufügen -->
       <div class="col-md-4">
         <div class="card shadow-sm border-0">
           <div class="card-header bg-white fw-bold">Anlässe</div>
           <ul id="anlassListe" class="list-group list-group-flush"></ul>
-
+ 
           <div class="card-body border-top">
             <h6>Vorhandenen Anlass hinzufügen</h6>
             <div class="input-group mb-3">
@@ -138,6 +138,14 @@
             </div>
             <button id="btnAnlassNeu" class="btn btn-primary w-100" type="button">Erstellen und zuordnen</button>
           </div>
+ 
+          <!-- Eigene Anlässe löschen -->
+          <div class="card-body border-top">
+            <h6>Eigene Anlässe löschen</h6>
+            <p class="small text-muted mb-2">Entfernt den Anlass bei allen Personen. Geburtstag und Weihnachten können nicht gelöscht werden.</p>
+            <ul id="eigeneAnlaesseListe" class="list-group list-group-flush"></ul>
+          </div>
+ 
         </div>
       </div>
         
@@ -236,9 +244,10 @@
     const SUPABASE_KEY = "sb_publishable_-ZUlaehtFJnXhxURCTkk2A_DEbKUmZg";
     const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
-    // Datensatz bearbeiten & aktuell geöffnete Person merken
+    // Datensatz bearbeiten & aktuell geöffnete Person merken, Globale Variable Personenname
     let aktuelleBearbeitungsId = null;
     let aktuellePersonId = null;
+    let personenCache = []; // Cache für Personen, um Namen mit Apostroph vollständig anzunehmen
 
     // Ansichtwechsel-Funktion: Zeigt die gewünschte Ansicht und verbirgt die anderen
     const ansichten = ["authView", "appView", "personView"];
@@ -356,6 +365,14 @@
       })[zeichen]);
     }
     
+   // Anlass einer Person zuordnen
+    async function ordneAnlassZu(personId, occasionId) {
+      const { error } = await db
+        .from('person_occasions')
+        .insert([{ person_id: personId, occasion_id: occasionId }]);
+      return error; // null, wenn erfolgreich
+    }
+
     // 6. Nur die Personen des aktuell eingeloggten Nutzers abrufen
     async function ladePersonen() {
       const container = document.getElementById("personenListe");
@@ -375,6 +392,8 @@
         return;
       }
 
+      personenCache = data; // Cache aktualisieren, für ganzen Personennamen (gegen Bug mit Apostrophen)
+
       if (data.length === 0) {
         container.innerHTML = `<li class="list-group-item text-muted">Noch keine eigenen Personen gespeichert.</li>`;
         return;
@@ -389,23 +408,33 @@
             <small class="text-muted">Geburtstag: ${p.birthday ? new Date(p.birthday).toLocaleDateString("de-DE") : "Nicht angegeben"} | Notiz: ${esc(p.notes) || "-"}</small>
           </div>
           <div>
-            <button type="button" class="btn btn-sm btn-outline-secondary me-1" onclick="starteBearbeitung(${p.id}, '${esc(p.name)}', '${p.birthday || ""}', '${esc(p.notes)}')">Bearbeiten</button>
-            <button type="button" class="btn btn-sm btn-outline-danger me-2" onclick="loeschePerson(${p.id}, '${esc(p.name)}')">Löschen</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary me-1" data-aktion="bearbeiten" data-id="${p.id}">Bearbeiten</button>
+            <button type="button" class="btn btn-sm btn-outline-danger me-2" data-aktion="loeschen" data-id="${p.id}">Löschen</button>
             <span class="badge bg-primary rounded-pill">ID: ${p.id}</span>
           </div>
         </li>
       `).join("");
     }
 
-    // Klick auf eine Person: EINMAL registrieren, nicht in ladePersonen()
-    document.getElementById("personenListe").addEventListener("click", (event) => {
-      // Wenn auf einen Button (Bearbeiten oder Löschen) geklickt wurde, NICHT die Detailansicht öffnen
-      if (event.target.closest("button")) return;
+   document.getElementById("personenListe").addEventListener("click", (event) => {
+  // Klick auf Bearbeiten/Löschen: Person über die ID aus dem Cache holen
+  const btn = event.target.closest("button[data-aktion]");
+  if (btn) {
+    const person = personenCache.find(p => p.id === Number(btn.dataset.id));
+    if (!person) return;
+    if (btn.dataset.aktion === "bearbeiten") {
+      starteBearbeitung(person.id, person.name, person.birthday || "", person.notes || "");
+    } else if (btn.dataset.aktion === "loeschen") {
+      loeschePerson(person.id, person.name);
+    }
+    return;
+  }
 
-      const eintrag = event.target.closest("li[data-id]");
-      if (!eintrag) return;
-      oeffnePerson(Number(eintrag.dataset.id));
-    });
+  // Klick auf den Rest der Zeile: Personenansicht öffnen
+  const eintrag = event.target.closest("li[data-id]");
+  if (!eintrag) return;
+  oeffnePerson(Number(eintrag.dataset.id));
+  });
 
     // 7. Bearbeitung starten 
     function starteBearbeitung(id, name, birthday, notes) {
@@ -420,24 +449,31 @@
       submitBtn.classList.add("btn-success");
     }
 
+     // 8. Person speichern (Neu anlegen oder Aktualisieren)
     // 8. Person speichern (Neu anlegen oder Aktualisieren)
     async function speicherePerson(event) {
       event.preventDefault();
-      
+ 
       const { data: { user } } = await db.auth.getUser();
       if (!user) return alert("Bitte zuerst einloggen!");
-
+ 
       const name = document.getElementById("nameInput").value;
       const birthday = document.getElementById("birthdayInput").value || null;
       const notes = document.getElementById("notesInput").value;
-
+ 
       if (aktuelleBearbeitungsId === null) {
-        // Neu anlegen
-        const { error } = await db
+        // Neu anlegen – .select('id').single() liefert die ID der neuen Person zurück
+        const { data: neuePerson, error } = await db
           .from('persons')
-          .insert([{ user_id: user.id, name, birthday, notes }]);
-
-        if (error) alert("Fehler beim Speichern: " + error.message);
+          .insert([{ user_id: user.id, name, birthday, notes }])
+          .select('id')
+          .single();
+ 
+        if (error) {
+          alert("Fehler beim Speichern: " + error.message);
+        } else {
+          await ordneFesteAnlaesseZu(neuePerson.id);
+        }
       } else {
         // Aktualisieren
         const { error } = await db
@@ -445,7 +481,7 @@
           .update({ name, birthday, notes })
           .eq('id', aktuelleBearbeitungsId)
           .eq('user_id', user.id);
-
+ 
         if (error) {
           alert("Fehler beim Aktualisieren: " + error.message);
         } else {
@@ -456,11 +492,10 @@
           submitBtn.classList.add("btn-primary");
         }
       }
-
+ 
       document.getElementById("personForm").reset();
       ladePersonen();
     }
-
     // 9. Button Zurück zur AppView
     document.getElementById("btnBack").addEventListener("click", () => {
       aktuellePersonId = null;
@@ -670,73 +705,200 @@
         ladeGeschenkeFuerPerson(aktuellePersonId);
       }
     }
-    // 16. Anlässe laden und für die linke Karte in personView bereitstellen
+    
+    // 16. Anlässe der aktuellen Person anzeigen + Dropdown mit noch freien Anlässen füllen
     async function ladeAnlaesseFuerPerson() {
+      const personId = aktuellePersonId;   // merken, für Schutz gegen "zu späte" Antworten
       const { data: { user } } = await db.auth.getUser();
-      if (!user) return;
-
-      const { data: anlaesse, error } = await db
+      if (!user || !personId) return;
+ 
+      // (a) Alle Anlässe, die dieser Person zugeordnet sind
+      const { data: zuordnungen, error: fehlerZ } = await db
+        .from('person_occasions')
+        .select('id, occasion_id, occasions(id, name, datum, fest, wiederkehrend)')
+        .eq('person_id', personId);
+ 
+      // (b) Alle Anlässe, die der Nutzer verwenden darf
+      //     (feste = user_id leer, eigene = seine ID)
+      const { data: alleAnlaesse, error: fehlerA } = await db
         .from('occasions')
-        .select('*')
+        .select('id, name, fest')
         .or(`user_id.is.null,user_id.eq.${user.id}`)
         .order('name', { ascending: true });
-
-      if (error) return;
-
+ 
+      // Hat der Nutzer inzwischen eine andere Person geöffnet? Dann Ergebnis verwerfen.
+      if (personId !== aktuellePersonId) return;
+ 
       const anlassListe = document.getElementById("anlassListe");
       const anlassAuswahl = document.getElementById("anlassAuswahl");
-
-      anlassListe.innerHTML = (anlaesse || []).map(a => {
-        const datumText = a.datum ? ` (${new Date(a.datum).toLocaleDateString("de-DE")})` : "";
-        const badge = a.fest === 1 
-          ? `<span class="badge bg-secondary">Fest</span>` 
-          : `<span class="badge bg-info text-dark">Eigener</span>`;
-        return `
-          <li class="list-group-item d-flex justify-content-between align-items-center">
-            <span>${esc(a.name)}${datumText}</span>
-            ${badge}
-          </li>
-        `;
-      }).join("");
-
-      anlassAuswahl.innerHTML = (anlaesse || []).map(a => 
-        `<option value="${a.id}">${esc(a.name)}</option>`
-      ).join("");
-    }
-
-    // Button "Hinzufügen" (Vorhandenen Anlass direkt für neue Geschenkidee auswählen)
-    document.getElementById("btnAnlassHinzu").addEventListener("click", async () => {
-      const ausgewaehlterAnlass = document.getElementById("anlassAuswahl").value;
-      await oeffneGeschenkModal(aktuellePersonId);
-      if (ausgewaehlterAnlass) {
-        document.getElementById("modalGiftOccasion").value = ausgewaehlterAnlass;
+ 
+      // Fehlerausgabe, falls ein Datenbankfehler auftritt
+      if (fehlerZ || fehlerA) {
+        anlassListe.innerHTML = `<li class="list-group-item text-danger">Anlässe konnten nicht geladen werden: ${esc((fehlerZ || fehlerA).message)}</li>`;
+        return;
       }
+ 
+      // Liste der gewählten Anlässe: feste zuerst, dann alphabetisch
+      const sortiert = zuordnungen
+        .filter(z => z.occasions)
+        .sort((a, b) => (b.occasions.fest - a.occasions.fest)
+          || a.occasions.name.localeCompare(b.occasions.name, "de"));
+ 
+      anlassListe.innerHTML = sortiert.length === 0
+        ? `<li class="list-group-item text-muted">Keine Anlässe ausgewählt.</li>`
+        : sortiert.map(z => {
+            const a = z.occasions;
+            const datumText = a.datum ? ` (${new Date(a.datum).toLocaleDateString("de-DE")})` : "";
+            const jaehrlich = a.wiederkehrend === 1 ? ` <small class="text-muted">jährlich</small>` : "";
+            const badge = a.fest === 1
+              ? `<span class="badge bg-secondary">Fest</span>`
+              : `<span class="badge bg-info text-dark">Eigener</span>`;
+            return `
+              <li class="list-group-item d-flex justify-content-between align-items-center">
+                <span>${esc(a.name)}${datumText}${jaehrlich}</span>
+                <div>
+                  ${badge}
+                  <button type="button" class="btn btn-sm btn-outline-danger py-0 px-1 ms-1"
+                    title="Abwählen" data-zuordnung-id="${z.id}">✕</button>
+                </div>
+              </li>`;
+          }).join("");
+ 
+      // Dropdown: nur Anlässe, die die Person noch NICHT hat
+      const gewaehlteIds = new Set(zuordnungen.map(z => z.occasion_id));
+      const frei = alleAnlaesse.filter(a => !gewaehlteIds.has(a.id));
+ 
+      anlassAuswahl.innerHTML = frei.length === 0
+        ? `<option value="">Keine weiteren Anlässe vorhanden</option>`
+        : frei.map(a => `<option value="${a.id}">${esc(a.name)}</option>`).join("");
+      document.getElementById("btnAnlassHinzu").disabled = frei.length === 0;
+ 
+      // Eigene Anlässe (fest = 0) zum Löschen anbieten – Geburtstag/Weihnachten erscheinen hier nie
+      const eigene = alleAnlaesse.filter(a => a.fest !== 1);
+      document.getElementById("eigeneAnlaesseListe").innerHTML = eigene.length === 0
+        ? `<li class="list-group-item px-0 text-muted small">Keine eigenen Anlässe vorhanden.</li>`
+        : eigene.map(a => `
+            <li class="list-group-item px-0 d-flex justify-content-between align-items-center">
+              <span>${esc(a.name)}</span>
+              <button type="button" class="btn btn-sm btn-outline-danger"
+                data-loesche-anlass-id="${a.id}"
+                data-loesche-anlass-name="${esc(a.name)}">Löschen</button>
+            </li>`).join("");
+    }
+ 
+    // Abwählen: Klick auf "✕" in der Anlassliste (Event Delegation, einmal registriert)
+    document.getElementById("anlassListe").addEventListener("click", async (event) => {
+      const btn = event.target.closest("button[data-zuordnung-id]");
+      if (!btn) return;
+ 
+      // Es wird nur die Zuordnung gelöscht – der Anlass und die Geschenkideen bleiben bestehen
+      const { error } = await db
+        .from('person_occasions')
+        .delete()
+        .eq('id', Number(btn.dataset.zuordnungId));
+ 
+      if (error) return alert("Fehler beim Abwählen: " + error.message);
+      ladeAnlaesseFuerPerson();
     });
-
-   // Button "Erstellen und zuordnen" (Neuen Anlass in Supabase anlegen)
+ 
+    // Vorhandenen Anlass hinzufügen
+    document.getElementById("btnAnlassHinzu").addEventListener("click", async () => {
+      const occasionId = Number(document.getElementById("anlassAuswahl").value);
+      if (!occasionId || !aktuellePersonId) return;
+ 
+      const error = await ordneAnlassZu(aktuellePersonId, occasionId);
+      // 23505 = Unique-Regel verletzt = Anlass ist schon zugeordnet (kein echter Fehler)
+      if (error && error.code !== '23505') return alert("Fehler beim Zuordnen: " + error.message);
+      ladeAnlaesseFuerPerson();
+    });
+ 
+    // Neuen Anlass erstellen und direkt dieser Person zuordnen
     document.getElementById("btnAnlassNeu").addEventListener("click", async () => {
       const { data: { user } } = await db.auth.getUser();
-      if (!user) return;
-
+      if (!user || !aktuellePersonId) return;
+ 
       const name = document.getElementById("neuerAnlassName").value.trim();
       const datum = document.getElementById("neuerAnlassDatum").value || null;
       const wiederkehrend = document.getElementById("neuerAnlassWiederkehrend").checked ? 1 : 0;
-
+ 
       if (!name) return alert("Bitte einen Namen für den Anlass eingeben.");
-
-      const { error } = await db
+ 
+      // Schritt 1: Anlass anlegen. .select('id').single() liefert die neue ID zurück
+      const { data: neuerAnlass, error } = await db
         .from('occasions')
-        .insert([{ user_id: user.id, name, fest: 0, wiederkehrend, datum }]);
-
-      if (error) {
-        alert("Fehler beim Erstellen des Anlasses: " + error.message);
-      } else {
-        document.getElementById("neuerAnlassName").value = "";
-        document.getElementById("neuerAnlassDatum").value = "";
-        document.getElementById("neuerAnlassWiederkehrend").checked = false;
-        ladeAnlaesseFuerPerson();
-      }
+        .insert([{ user_id: user.id, name, fest: 0, wiederkehrend, datum }])
+        .select('id')
+        .single();
+ 
+      if (error) return alert("Fehler beim Erstellen des Anlasses: " + error.message);
+ 
+      // Schritt 2: Anlass dieser Person zuordnen
+      const fehlerZuordnung = await ordneAnlassZu(aktuellePersonId, neuerAnlass.id);
+      if (fehlerZuordnung) alert("Anlass wurde erstellt, aber die Zuordnung ist fehlgeschlagen: " + fehlerZuordnung.message);
+ 
+      document.getElementById("neuerAnlassName").value = "";
+      document.getElementById("neuerAnlassDatum").value = "";
+      document.getElementById("neuerAnlassWiederkehrend").checked = false;
+      ladeAnlaesseFuerPerson();
     });
+ 
+    // Eigenen Anlass endgültig löschen (bei allen Personen)
+    document.getElementById("eigeneAnlaesseListe").addEventListener("click", async (event) => {
+      const btn = event.target.closest("button[data-loesche-anlass-id]");
+      if (!btn) return;
+ 
+      const anlassId = Number(btn.dataset.loescheAnlassId);
+      const anlassName = btn.dataset.loescheAnlassName;
+ 
+      const { data: { user } } = await db.auth.getUser();
+      if (!user) return;
+ 
+      // Wie viele Geschenke hängen an diesem Anlass? (nur für die Rückfrage)
+      const { count } = await db
+        .from('gifts')
+        .select('id', { count: 'exact', head: true })
+        .eq('occasion_id', anlassId);
+ 
+      const hinweis = count > 0
+        ? `\n\n${count} Geschenk(e)/Idee(n) bleiben erhalten, verlieren aber die Zuordnung zu diesem Anlass.`
+        : "";
+      if (!confirm(`Anlass "${anlassName}" bei allen Personen löschen?${hinweis}`)) return;
+ 
+      // 1. Geschenke vom Anlass lösen, damit sie erhalten bleiben
+      const { error: fehlerG } = await db
+        .from('gifts')
+        .update({ occasion_id: null })
+        .eq('occasion_id', anlassId);
+      if (fehlerG) return alert("Fehler bei den Geschenken: " + fehlerG.message);
+ 
+      // 2. Anlass löschen. .select('id') liefert die tatsächlich gelöschten Zeilen zurück
+      const { data: geloescht, error } = await db
+        .from('occasions')
+        .delete()
+        .eq('id', anlassId)
+        .eq('user_id', user.id)
+        .eq('fest', 0)
+        .select('id');
+ 
+      if (error) return alert("Fehler beim Löschen: " + error.message);
+      if (!geloescht || geloescht.length === 0) {
+        return alert("Der Anlass wurde nicht gelöscht (fehlende Berechtigung in der Datenbank).");
+      }
+ 
+      ladeAnlaesseFuerPerson();
+      if (aktuellePersonId) ladeGeschenkeFuerPerson(aktuellePersonId);
+    });
+ 
+    // Ordnet einer Person alle festen Anlässe zu (Geburtstag, Weihnachten)
+    async function ordneFesteAnlaesseZu(personId) {
+      const { data: feste, error } = await db.from('occasions').select('id').eq('fest', 1);
+      if (error || !feste || feste.length === 0) return;
+ 
+      // Mehrere Zeilen mit einem einzigen insert
+      const zeilen = feste.map(a => ({ person_id: personId, occasion_id: a.id }));
+      const { error: fehler2 } = await db.from('person_occasions').insert(zeilen);
+      if (fehler2) alert("Feste Anlässe konnten nicht zugeordnet werden: " + fehler2.message);
+    }
 
     // Beim Start der Seite ausführen
     document.addEventListener("DOMContentLoaded", () => {
