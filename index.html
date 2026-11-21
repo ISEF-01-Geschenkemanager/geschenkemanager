@@ -638,6 +638,14 @@
     }
 
     // 15. Geschenkideen & verschenkte Geschenke in der Einzelansicht (personView) anzeigen
+
+    //Status der Geschenkideen anlegen
+    const STATUS_LABEL = {
+      idee:   {text: "Idee",    klasse: "bg-secondary"},
+      geplant {text: "Geplant", klasse: "bg-warning text-dark"},
+      besorgt {text: "Besorgt", klasse: "bg-info text-dark"}
+    };
+
     async function ladeGeschenkeFuerPerson(personId) {
       const { data: gifts, error } = await db
         .from('gifts')
