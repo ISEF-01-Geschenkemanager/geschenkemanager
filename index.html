@@ -645,7 +645,6 @@ const STATUS_LABEL = {
   geplant: { text: "Geplant", klasse: "bg-warning text-dark" },
   besorgt: { text: "Besorgt", klasse: "bg-info text-dark" }
 };
-
 async function ladeGeschenkeFuerPerson(personId) {
   const { data: gifts, error } = await db
     .from('gifts')
@@ -698,9 +697,10 @@ async function ladeGeschenkeFuerPerson(personId) {
                 <div class="small text-muted">${esc(g.note) || ""}</div>
               </div>
               <div class="text-nowrap">
-                ${g.status === 'idee' ? `<button type="button" class="btn btn-sm btn-outline-warning me-1" onclick="setzeStatus(${g.id}, 'geplant')">Geplant</button>` : ""}
+                ${g.status !== 'idee' ? `<button type="button" class="btn btn-sm btn-outline-secondary me-1" onclick="setzeStatus(${g.id}, 'idee')">↩ Idee</button>` : ""}
+                ${g.status !== 'geplant' ? `<button type="button" class="btn btn-sm btn-outline-warning me-1" onclick="setzeStatus(${g.id}, 'geplant')">Geplant</button>` : ""}
                 ${g.status !== 'besorgt' ? `<button type="button" class="btn btn-sm btn-outline-info me-1" onclick="setzeStatus(${g.id}, 'besorgt')">Besorgt</button>` : ""}
-                <button type="button" class="btn btn-sm btn-outline-success me-1" onclick="alsGeschenktMarkieren(${g.id})">✓ Verschenkt</button>
+                <button type="button" class="btn btn-sm btn-outline-success me-1" onclick="setzeStatus(${g.id}, 'geschenkt')">✓ Verschenkt</button>
                 <button type="button" class="btn btn-sm btn-outline-danger" onclick="loescheGeschenk(${g.id})">✕</button>
               </div>
             </div>
@@ -723,9 +723,14 @@ async function ladeGeschenkeFuerPerson(personId) {
       `).join("");
 }
 
-// Status einer Geschenkidee ändern (geplant / besorgt)
+// Status einer Geschenkidee ändern (idee / geplant / besorgt / geschenkt)
 async function setzeStatus(giftId, status) {
-  const { error } = await db.from('gifts').update({ status }).eq('id', giftId);
+  // Datum nur bei "geschenkt" setzen, sonst leeren
+  const gift_date = status === 'geschenkt'
+    ? new Date().toISOString().split('T')[0]
+    : null;
+
+  const { error } = await db.from('gifts').update({ status, gift_date }).eq('id', giftId);
   if (error) return alert("Fehler: " + error.message);
   if (aktuellePersonId) ladeGeschenkeFuerPerson(aktuellePersonId);
 }
