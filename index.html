@@ -240,6 +240,35 @@
     </div>
   </div>
 
+   <!-- Geschenk als verschenkt markieren -->
+  <div class="modal fade" id="verschenktModal" tabindex="-1">
+    <div class="modal-dialog">
+      <div class="modal-content">
+        <form id="verschenktForm">
+          <div class="modal-header">
+            <h5 class="modal-title fw-bold">Als verschenkt markieren</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+          </div>
+          <div class="modal-body">
+            <p id="verschenktTitel" class="fw-bold mb-3 text-break"></p>
+            <div class="mb-3">
+              <label class="form-label small fw-bold">Anlass *</label>
+              <select id="verschenktAnlass" class="form-select" required></select>
+            </div>
+            <div class="mb-3">
+              <label class="form-label small fw-bold">Datum *</label>
+              <input type="date" id="verschenktDatum" class="form-control" required>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Abbrechen</button>
+            <button type="submit" class="btn btn-success btn-sm">Als verschenkt speichern</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
   <!-- Supabase und Bootstrap Skripte -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
