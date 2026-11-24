@@ -785,30 +785,31 @@ async function ladeGeschenkeFuerPerson(personId) {
           </li>`;
       }).join("");
 
-  verschenktListe.innerHTML = verschenkte.length === 0
+   verschenktListe.innerHTML = verschenkte.length === 0
     ? `<li class="list-group-item text-muted">Noch keine verschenkten Geschenke vorhanden.</li>`
     : verschenkte.map(g => `
-        <li class="list-group-item d-flex justify-content-between align-items-center">
-          <div>
-            <strong>${esc(g.title)}</strong>
-            ${g.occasions ? `<span class="badge bg-light text-dark border ms-1">${esc(g.occasions.name)}</span>` : ""}
-            ${g.gift_date ? `<small class="text-muted ms-1">(am ${new Date(g.gift_date).toLocaleDateString("de-DE")})</small>` : ""}
-            <div class="small text-muted">${esc(g.note) || ""}</div>
+        <li class="list-group-item">
+          <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-start gap-2">
+            <div class="text-break">
+              <strong>${esc(g.title)}</strong>
+              ${g.occasions ? `<span class="badge bg-light text-dark border ms-1">${esc(g.occasions.name)}</span>` : ""}
+              ${g.gift_date ? `<small class="text-muted ms-1">(am ${new Date(g.gift_date).toLocaleDateString("de-DE")})</small>` : ""}
+              ${g.link ? `<a href="${esc(g.link)}" target="_blank" rel="noopener" class="ms-2 small">Link</a>` : ""}
+              <div class="small text-muted">${esc(g.note) || ""}</div>
+            </div>
+            <div class="d-flex gap-1 flex-shrink-0">
+              <button type="button" class="btn btn-sm btn-outline-secondary" onclick="setzeStatus(${g.id}, 'idee')">↩ Idee</button>
+              <button type="button" class="btn btn-sm btn-outline-danger" onclick="loescheGeschenk(${g.id})" title="Löschen">✕</button>
+            </div>
           </div>
-          <button type="button" class="btn btn-sm btn-outline-danger" onclick="loescheGeschenk(${g.id})">✕</button>
         </li>
       `).join("");
 }
 
 // Status einer Geschenkidee ändern (idee / geplant / besorgt / geschenkt)
 async function setzeStatus(giftId, status) {
-  // Datum nur bei "geschenkt" setzen, sonst leeren
-  const gift_date = status === 'geschenkt'
-    ? new Date().toISOString().split('T')[0]
-    : null;
-
-  const { error } = await db.from('gifts').update({ status, gift_date }).eq('id', giftId);
-  if (error) return alert("Fehler: " + error.message);
+  const { error } = await db.from('gifts').update({ status, gift_date: null }).eq('id', giftId);
+  if (error) alert("Fehler: " + error.message);
   if (aktuellePersonId) ladeGeschenkeFuerPerson(aktuellePersonId);
 }
 
@@ -863,6 +864,82 @@ ideenListeEl.addEventListener("keydown", (event) => {
     fuegeAufgabeHinzu(Number(input.dataset.taskInput), input.value);
   }
 });
+
+// Dropdown-Änderung in der Ideenliste
+ideenListeEl.addEventListener("change", (event) => {
+  const sel = event.target.closest("select[data-status-select]");
+  if (!sel) return;
+  const giftId = Number(sel.dataset.statusSelect);
+  if (sel.value === "geschenkt") {
+    oeffneVerschenktModal(giftId);
+  } else {
+    setzeStatus(giftId, sel.value);
+  }
+});
+
+// Modal öffnen: Anlass (vorausgewählt, falls vorhanden) + Datum (Standard: heute)
+async function oeffneVerschenktModal(giftId) {
+  const gift = geschenkeCache.find(g => g.id === giftId);
+  if (!gift) return;
+
+  const { data: { user } } = await db.auth.getUser();
+  if (!user) return alert("Bitte zuerst einloggen!");
+
+  const { data: anlaesse, error } = await db
+    .from('occasions')
+    .select('id, name')
+    .or(`user_id.is.null,user_id.eq.${user.id}`)
+    .order('name', { ascending: true });
+
+  if (error) {
+    alert("Anlässe konnten nicht geladen werden: " + error.message);
+    ladeGeschenkeFuerPerson(aktuellePersonId);   // Dropdown zurücksetzen
+    return;
+  }
+
+  verschenktGiftId = giftId;
+  verschenktGespeichert = false;
+
+  document.getElementById("verschenktTitel").textContent = gift.title;
+  document.getElementById("verschenktAnlass").innerHTML =
+    `<option value="">Bitte Anlass wählen...</option>` +
+    anlaesse.map(a =>
+      `<option value="${a.id}" ${a.id === gift.occasion_id ? "selected" : ""}>${esc(a.name)}</option>`
+    ).join("");
+
+  const heute = new Date(Date.now() - new Date().getTimezoneOffset() * 60000)
+    .toISOString().split("T")[0];
+  document.getElementById("verschenktDatum").value = gift.gift_date || heute;
+
+  bootstrap.Modal.getOrCreateInstance(document.getElementById("verschenktModal")).show();
+}
+
+// Speichern: Status, Anlass und Datum setzen (Link und Notiz bleiben unberührt)
+document.getElementById("verschenktForm").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const occasion_id = Number(document.getElementById("verschenktAnlass").value);
+  const gift_date = document.getElementById("verschenktDatum").value;
+  if (!occasion_id || !gift_date) return;
+
+  const { error } = await db
+    .from('gifts')
+    .update({ status: 'geschenkt', occasion_id, gift_date })
+    .eq('id', verschenktGiftId);
+
+  if (error) return alert("Fehler beim Speichern: " + error.message);
+
+  verschenktGespeichert = true;
+  bootstrap.Modal.getInstance(document.getElementById("verschenktModal")).hide();
+  if (aktuellePersonId) ladeGeschenkeFuerPerson(aktuellePersonId);
+});
+
+// Abbruch/Schließen ohne Speichern: Liste neu laden, damit das Dropdown wieder den alten Status zeigt
+document.getElementById("verschenktModal").addEventListener("hidden.bs.modal", () => {
+  if (!verschenktGespeichert && aktuellePersonId) ladeGeschenkeFuerPerson(aktuellePersonId);
+  verschenktGiftId = null;
+});
+
+
     // Geschenkidee in "Verschenktes Geschenk" umwandeln
     async function alsGeschenktMarkieren(giftId) {
       const heute = new Date().toISOString().split('T')[0];
