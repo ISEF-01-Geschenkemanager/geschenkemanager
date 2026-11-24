@@ -283,6 +283,9 @@
     let aktuelleBearbeitungsId = null;
     let aktuellePersonId = null;
     let personenCache = []; // Cache für Personen, um Namen mit Apostroph vollständig anzunehmen
+    let geschenkeCache = [];          // Geschenke der aktuell geöffneten Person
+    let verschenktGiftId = null;      // Geschenk, das gerade als verschenkt markiert wird
+    let verschenktGespeichert = false;
 
     // Ansichtwechsel-Funktion: Zeigt die gewünschte Ansicht und verbirgt die anderen
     const ansichten = ["authView", "appView", "personView"];
@@ -718,6 +721,7 @@ async function ladeGeschenkeFuerPerson(personId) {
     .order('created_at', { ascending: false });
 
   if (error) return;
+  geschenkeCache = gifts || [];
 
   const ideenListe = document.getElementById("geschenkideenListe");
   const verschenktListe = document.getElementById("verschenkteGeschenkeListe");
@@ -751,22 +755,30 @@ async function ladeGeschenkeFuerPerson(personId) {
             </div>
           </div>` : "";
 
+        const statusOptionen = [
+          ["idee", "Idee"],
+          ["geplant", "Geplant"],
+          ["besorgt", "Besorgt"],
+          ["geschenkt", "Verschenkt …"]
+        ].map(([wert, text]) =>
+          `<option value="${wert}" ${g.status === wert ? "selected" : ""}>${text}</option>`
+        ).join("");
+
         return `
           <li class="list-group-item">
-            <div class="d-flex justify-content-between align-items-start">
-              <div>
+            <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-start gap-2">
+              <div class="text-break">
                 <strong>${esc(g.title)}</strong>
                 <span class="badge ${s.klasse} ms-1">${s.text}</span>
                 ${g.occasions ? `<span class="badge bg-light text-dark border ms-1">${esc(g.occasions.name)}</span>` : ""}
-                ${g.link ? `<a href="${esc(g.link)}" target="_blank" class="ms-2 small">Link</a>` : ""}
+                ${g.link ? `<a href="${esc(g.link)}" target="_blank" rel="noopener" class="ms-2 small">Link</a>` : ""}
                 <div class="small text-muted">${esc(g.note) || ""}</div>
               </div>
-              <div class="text-nowrap">
-                ${g.status !== 'idee' ? `<button type="button" class="btn btn-sm btn-outline-secondary me-1" onclick="setzeStatus(${g.id}, 'idee')">↩ Idee</button>` : ""}
-                ${g.status !== 'geplant' ? `<button type="button" class="btn btn-sm btn-outline-warning me-1" onclick="setzeStatus(${g.id}, 'geplant')">Geplant</button>` : ""}
-                ${g.status !== 'besorgt' ? `<button type="button" class="btn btn-sm btn-outline-info me-1" onclick="setzeStatus(${g.id}, 'besorgt')">Besorgt</button>` : ""}
-                <button type="button" class="btn btn-sm btn-outline-success me-1" onclick="setzeStatus(${g.id}, 'geschenkt')">✓ Verschenkt</button>
-                <button type="button" class="btn btn-sm btn-outline-danger" onclick="loescheGeschenk(${g.id})">✕</button>
+              <div class="d-flex align-items-center gap-1 flex-shrink-0">
+                <select class="form-select form-select-sm w-auto" data-status-select="${g.id}" aria-label="Status ändern">
+                  ${statusOptionen}
+                </select>
+                <button type="button" class="btn btn-sm btn-outline-danger" onclick="loescheGeschenk(${g.id})" title="Löschen">✕</button>
               </div>
             </div>
             ${aufgabenHtml}
