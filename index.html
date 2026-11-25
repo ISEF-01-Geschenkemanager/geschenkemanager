@@ -759,7 +759,7 @@ async function ladeGeschenkeFuerPerson(personId) {
           ["idee", "Idee"],
           ["geplant", "Geplant"],
           ["besorgt", "Besorgt"],
-          ["geschenkt", "Verschenkt …"]
+          ["geschenkt", "Verschenkt"]
         ].map(([wert, text]) =>
           `<option value="${wert}" ${g.status === wert ? "selected" : ""}>${text}</option>`
         ).join("");
