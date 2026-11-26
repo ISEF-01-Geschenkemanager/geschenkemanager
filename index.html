@@ -4,8 +4,9 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Geschenke-Manager</title>
-  <!-- Bootstrap 5 Design laden -->
+  <!-- Bootstrap 5 Design & EmailJS laden -->
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
   <style>
     html, body {
       overflow-x: hidden;
@@ -29,7 +30,7 @@
   </nav>
 
   <main class="container">
-    
+
     <!-- ANSICHT 1: Login & Registrierung (wird gezeigt, wenn NICHT eingeloggt) -->
     <div id="authView" class="row justify-content-center mt-5">
       <div class="col-md-5">
@@ -56,10 +57,10 @@
     </div>
 
     <!-- ANSICHT 2: Der eigentliche Geschenke-Manager (wird gezeigt, wenn EINGELOGGT) -->
-    <div id="appView" class="row g-4 d-none"> 
+    <div id="appView" class="row g-4 d-none">
 
-      <!-- Header anstehende Anlässe-->
-       <div class="col-12">
+      <!--  Nächste 3 Anlässe -->
+      <div class="col-12">
         <h5 class="fw-bold mb-3">Nächste Anlässe</h5>
         <div id="naechsteAnlaesse" class="row g-3">
           <div class="col-12 text-muted small">Lade Anlässe...</div>
@@ -79,7 +80,7 @@
         </div>
       </div>
 
-      <!-- Rechte Spalte: Neue Person anlegen -->
+      <!-- Rechte Spalte: Neue Person anlegen & Statusmail-Info -->
       <div class="col-md-5">
         <div class="card shadow-sm border-0">
           <div class="card-header bg-white py-3">
@@ -103,6 +104,32 @@
             </form>
           </div>
         </div>
+
+        <!-- Info-Karte für FA-09 & FA-10 Statusmails -->
+        <div class="card shadow-sm border-0 mt-4">
+          <div class="card-header bg-white py-3">
+            <h6 class="mb-0 fw-bold">Automatische E-Mail-Benachrichtigungen</h6>
+          </div>
+          <div class="card-body small text-muted">
+            <p class="mb-2"><strong>Empfänger:</strong> <span id="statusMailEmpfaenger">-</span></p>
+
+            <hr class="my-2">
+            <p class="mb-1 fw-bold text-dark">Geburtstags-Erinnerungsmail</p>
+            <p class="mb-1"><strong>Zyklus:</strong> 1x monatlich (für Folgemonat)</p>
+            <p class="mb-2"><strong>Letzter Versand:</strong> <span id="geburtstagsMailLetzterVersand">Noch nicht versendet</span></p>
+            <button type="button" id="btnGeburtstagsMail" class="btn btn-sm btn-outline-primary w-100 mb-3" onclick="testeGeburtstagsMailManuell()">
+              Geburtstagsmail jetzt senden
+            </button>
+
+            <hr class="my-2">
+            <p class="mb-1 fw-bold text-dark">Weihnachts-Statusmail</p>
+            <p class="mb-1"><strong>Zeitraum:</strong> 01.11. – 24.12. (wöchentlich)</p>
+            <p class="mb-2"><strong>Letzter Versand:</strong> <span id="statusMailLetzterVersand">Noch nicht versendet</span></p>
+            <button type="button" id="btnStatusMail" class="btn btn-sm btn-outline-primary w-100" onclick="testeWeihnachtsMailManuell()">
+              Weihnachtsmail jetzt senden
+            </button>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -114,7 +141,7 @@
           <button id="btnBack" class="btn btn-outline-secondary">Zurück zur Liste</button>
           <button class="btn btn-primary" onclick="oeffneGeschenkModal(aktuellePersonId)">Geschenkidee für diese Person</button>
         </div>
-        
+
         <div class="card shadow-sm border-0">
           <div class="card-body">
             <h2 id="personName" class="card-title mb-3"></h2>
@@ -128,16 +155,16 @@
                 <p id="personNotes" class="mb-0"></p>
               </div>
             </div>
-          </div>  
-        </div>  
+          </div>
+        </div>
       </div>
 
-<!-- Linke Spalte Anlässe abwählbar, Neuen Anlass hinzufügen, vorhandenen Anlass hinzufügen -->
+      <!-- Linke Spalte Anlässe abwählbar, Neuen Anlass hinzufügen, vorhandenen Anlass hinzufügen -->
       <div class="col-md-4">
         <div class="card shadow-sm border-0">
           <div class="card-header bg-white fw-bold">Anlässe</div>
           <ul id="anlassListe" class="list-group list-group-flush"></ul>
- 
+
           <div class="card-body border-top">
             <h6>Vorhandenen Anlass hinzufügen</h6>
             <div class="input-group mb-3">
@@ -153,30 +180,46 @@
             </div>
             <button id="btnAnlassNeu" class="btn btn-primary w-100" type="button">Erstellen und zuordnen</button>
           </div>
- 
+
           <!-- Eigene Anlässe löschen -->
           <div class="card-body border-top">
             <h6>Eigene Anlässe löschen</h6>
             <p class="small text-muted mb-2">Entfernt den Anlass bei allen Personen. Geburtstag und Weihnachten können nicht gelöscht werden.</p>
             <ul id="eigeneAnlaesseListe" class="list-group list-group-flush"></ul>
           </div>
- 
+
         </div>
       </div>
-        
+
       <!-- Rechte Spalte, Ideen und Geschenke -->
       <div class="col-md-8">
         <div class="card shadow-sm border-0 mb-4">
-          <div class="card-header bg-white fw-bold d-flex justify-content-between align-items-center">
-            <span>Geschenkideen</span>
-            <button class="btn btn-sm btn-outline-primary" onclick="oeffneGeschenkModal(aktuellePersonId)">+ Neue Idee</button>
+          <!-- Header mit Sortierauswahl -->
+          <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <span class="fw-bold">Geschenkideen</span>
+            <div class="d-flex align-items-center gap-2">
+              <select id="sortIdeenAuswahl" class="form-select form-select-sm w-auto" aria-label="Sortierung der Geschenkideen">
+                <option value="termin">Sortiert: Nächster Termin</option>
+                <option value="status">Sortiert: Status</option>
+                <option value="neu">Sortiert: Zuletzt angelegt</option>
+                <option value="az">Sortiert: A–Z</option>
+              </select>
+              <button class="btn btn-sm btn-outline-primary text-nowrap" onclick="oeffneGeschenkModal(aktuellePersonId)">+ Neue Idee</button>
+            </div>
           </div>
           <ul id="geschenkideenListe" class="list-group list-group-flush"></ul>
         </div>
         <div class="card shadow-sm border-0">
-          <div class="card-header bg-white fw-bold">Verschenkte Geschenke</div>
+          <!-- Header mit Sortierauswahl -->
+          <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <span class="fw-bold">Verschenkte Geschenke</span>
+            <select id="sortVerschenktAuswahl" class="form-select form-select-sm w-auto" aria-label="Sortierung der verschenkten Geschenke">
+              <option value="neu">Sortiert: Neueste zuerst</option>
+              <option value="alt">Sortiert: Älteste zuerst</option>
+            </select>
+          </div>
           <ul id="verschenkteGeschenkeListe" class="list-group list-group-flush"></ul>
-        </div> 
+        </div>
       </div>
     </div>
   </main>
@@ -191,7 +234,7 @@
             <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
           </div>
           <div class="modal-body">
-            
+
             <!-- Pflichtfeld 1: Vorhandene Person -->
             <div class="mb-3">
               <label class="form-label small fw-bold">Person *</label>
@@ -219,7 +262,7 @@
               </select>
             </div>
 
-            <!-- HIER ERSCHEINEN DIE VORSCHLÄGE AUS DER vorschlaege.json -->
+            <!-- VORSCHLÄGE  vorschlaege.json -->
             <div id="jsonVorschlaegeBox" class="mb-3 p-2 bg-light rounded border d-none">
               <div class="small fw-bold text-muted mb-2">Vorschläge aus Vorlagen-Katalog (Klick zum Übernehmen):</div>
               <div id="jsonVorschlaegeListe" class="d-flex flex-wrap gap-1"></div>
@@ -249,7 +292,7 @@
     </div>
   </div>
 
-   <!-- Geschenk als verschenkt markieren -->
+  <!-- Geschenk als verschenkt markieren -->
   <div class="modal fade" id="verschenktModal" tabindex="-1">
     <div class="modal-dialog">
       <div class="modal-content">
@@ -296,18 +339,31 @@
     let verschenktGiftId = null;      // Geschenk, das gerade als verschenkt markiert wird
     let verschenktGespeichert = false;
 
-    //Datumshilffunktionen
+    //  Sortierung + Datums-Hilfsfunktionen
+    let aktuellePerson = null;   
 
-     // aktuelles Datum ermitteln
+    function ladeSortierung(key, erlaubt, standard) {
+      try {
+        const wert = localStorage.getItem(key);
+        return erlaubt.includes(wert) ? wert : standard;
+      } catch (e) { return standard; }
+    }
+    function speichereSortierung(key, wert) {
+      try { localStorage.setItem(key, wert); } catch (e) { /* Speicher nicht verfügbar: egal */ }
+    }
+    let sortIdeen = ladeSortierung("sortIdeen", ["termin", "status", "neu", "az"], "termin");
+    let sortVerschenkt = ladeSortierung("sortVerschenkt", ["neu", "alt"], "neu");
+
+    const STATUS_REIHENFOLGE = { idee: 0, geplant: 1, besorgt: 2 };
+
+    // Heutiges Datum um 0 Uhr in lokaler Zeit (vermeidet UTC-Verschiebung)
     function heuteLokal() {
       const d = new Date();
       return new Date(d.getFullYear(), d.getMonth(), d.getDate());
     }
 
-    //Funktion die das nächste gespeicherte angegebene Datum ermittelt (auch jährliche Anlässe)
-    // wiederkehrende Events werden falls nicht im aktuellen Jahr aufs nächste Jahr gerollt
-
-     function naechstesAuftreten(datumStr, wiederkehrend) {
+    // Nächstes Auftreten eines Datums ab heute 
+    function naechstesAuftreten(datumStr, wiederkehrend) {
       if (!datumStr) return null;
       const [j, m, t] = String(datumStr).slice(0, 10).split("-").map(Number);
       if (!j || !m || !t) return null;
@@ -346,6 +402,37 @@
       return a < b ? -1 : a > b ? 1 : 0;
     }
 
+    // Geschenkideen sortieren (Kopie, Original bleibt unverändert)
+    function sortiereIdeen(liste, modus) {
+      const termin = g => { const d = anlassTermin(g.occasions, aktuellePerson); return d ? d.getTime() : Infinity; };
+      const status = g => STATUS_REIHENFOLGE[g.status] ?? 99;
+      const neu = (a, b) => vergleiche(String(b.created_at), String(a.created_at));
+      const kopie = [...liste];
+      if (modus === "status") {
+        kopie.sort((a, b) => vergleiche(status(a), status(b)) || vergleiche(termin(a), termin(b)) || neu(a, b));
+      } else if (modus === "neu") {
+        kopie.sort(neu);
+      } else if (modus === "az") {
+        kopie.sort((a, b) => a.title.localeCompare(b.title, "de"));
+      } else { // "termin" (Standard): nächster Termin, bei Gleichstand Status, dann neueste
+        kopie.sort((a, b) => vergleiche(termin(a), termin(b)) || vergleiche(status(a), status(b)) || neu(a, b));
+      }
+      return kopie;
+    }
+
+    // Verschenkte Geschenke nach gift_date; Einträge ohne Datum stehen am Ende
+    function sortiereVerschenkte(liste, modus) {
+      const zeit = g => g.gift_date ? new Date(g.gift_date).getTime() : null;
+      return [...liste].sort((a, b) => {
+        const za = zeit(a), zb = zeit(b);
+        if (za === null && zb === null) return 0;
+        if (za === null) return 1;
+        if (zb === null) return -1;
+        return modus === "alt" ? za - zb : zb - za;
+      });
+    }
+    Sortierung + Datums-Hilfsfunktionen =====
+
     // Ansichtwechsel-Funktion: Zeigt die gewünschte Ansicht und verbirgt die anderen
     const ansichten = ["authView", "appView", "personView"];
 
@@ -371,18 +458,22 @@
         document.getElementById("navUserInfo").style.display = "flex";
         document.getElementById("userEmailDisplay").textContent = user.email;
         await ladePersonen();
+        await pruefeUndSendeWeihnachtsMail(user);
+        await pruefeUndSendeGeburtstagsMail(user);
+        aktualisiereStatusMailAnzeige(user);
       }
     }
 
     // 2. Ansichtwechsel zwischen App und Personenansicht
     function zeigePersonenAnsicht(person) {
       aktuellePersonId = person.id;
+      aktuellePerson = person;   // NEU: ganze Person merken (Geburtstag für Terminberechnung)
       zeigeAnsicht("personView");
 
       // Personendaten anzeigen
       document.getElementById("personName").textContent = person.name;
-      document.getElementById("personGeburtstag").textContent = person.birthday 
-        ? new Date(person.birthday).toLocaleDateString("de-DE") 
+      document.getElementById("personGeburtstag").textContent = person.birthday
+        ? new Date(person.birthday).toLocaleDateString("de-DE")
         : "Nicht angegeben";
       document.getElementById("personNotes").textContent = person.notes || "-";
 
@@ -418,7 +509,7 @@
       zeigePersonenAnsicht(person);
     }
 
-// 3. Neuen Account registrieren
+    // 3. Neuen Account registrieren
     async function registrieren() {
       const email = document.getElementById("authEmail").value.trim();
       const password = document.getElementById("authPassword").value;
@@ -482,7 +573,7 @@
       alert("Sie haben sich erfolgreich ausgeloggt.");
     }
 
-// HTML-Sonderzeichen in Datenbankinhalten absichern
+    // HTML-Sonderzeichen in Datenbankinhalten absichern
     function esc(text) {
       return String(text ?? "").replace(/[&<>"']/g, zeichen => ({
         "&": "&amp;",
@@ -492,8 +583,8 @@
         "'": "&#39;"
       })[zeichen]);
     }
-    
-   // Anlass einer Person zuordnen
+
+    // Anlass einer Person zuordnen
     async function ordneAnlassZu(personId, occasionId) {
       const { error } = await db
         .from('person_occasions')
@@ -504,7 +595,7 @@
     // 6. Nur die Personen des aktuell eingeloggten Nutzers abrufen
     async function ladePersonen() {
       const container = document.getElementById("personenListe");
-    
+
       // Aktuell eingeloggten Nutzer (und seine lange UID) abfragen
       const { data: { user } } = await db.auth.getUser();
       if (!user) return;
@@ -521,6 +612,7 @@
       }
 
       personenCache = data; // Cache aktualisieren, für ganzen Personennamen (gegen Bug mit Apostrophen)
+      ladeNaechsteAnlaesse(); // NEU: Top-3-Box aktualisieren (ohne auf das Ergebnis zu warten)
 
       if (data.length === 0) {
         container.innerHTML = `<li class="list-group-item text-muted">Noch keine eigenen Personen gespeichert.</li>`;
@@ -543,59 +635,57 @@
       `).join("");
     }
 
-   document.getElementById("personenListe").addEventListener("click", (event) => {
-  // Klick auf Bearbeiten/Löschen: Person über die ID aus dem Cache holen
-  const btn = event.target.closest("button[data-aktion]");
-  if (btn) {
-    const person = personenCache.find(p => p.id === Number(btn.dataset.id));
-    if (!person) return;
-    if (btn.dataset.aktion === "bearbeiten") {
-      starteBearbeitung(person.id, person.name, person.birthday || "", person.notes || "");
-    } else if (btn.dataset.aktion === "loeschen") {
-      loeschePerson(person.id, person.name);
-    }
-    return;
-  }
+    document.getElementById("personenListe").addEventListener("click", (event) => {
+      // Klick auf Bearbeiten/Löschen: Person über die ID aus dem Cache holen
+      const btn = event.target.closest("button[data-aktion]");
+      if (btn) {
+        const person = personenCache.find(p => p.id === Number(btn.dataset.id));
+        if (!person) return;
+        if (btn.dataset.aktion === "bearbeiten") {
+          starteBearbeitung(person.id, person.name, person.birthday || "", person.notes || "");
+        } else if (btn.dataset.aktion === "loeschen") {
+          loeschePerson(person.id, person.name);
+        }
+        return;
+      }
 
-  // Klick auf den Rest der Zeile: Personenansicht öffnen
-  const eintrag = event.target.closest("li[data-id]");
-  if (!eintrag) return;
-  oeffnePerson(Number(eintrag.dataset.id));
-  });
+      // Klick auf den Rest der Zeile: Personenansicht öffnen
+      const eintrag = event.target.closest("li[data-id]");
+      if (!eintrag) return;
+      oeffnePerson(Number(eintrag.dataset.id));
+    });
 
-    // 7. Bearbeitung starten 
+    // 7. Bearbeitung starten
     function starteBearbeitung(id, name, birthday, notes) {
       aktuelleBearbeitungsId = id;
       document.getElementById("nameInput").value = name;
       document.getElementById("birthdayInput").value = birthday !== "null" ? birthday : "";
       document.getElementById("notesInput").value = notes !== "null" ? notes : "";
-      
+
       const submitBtn = document.querySelector("#personForm button[type='submit']");
       submitBtn.textContent = "Änderungen speichern";
       submitBtn.classList.remove("btn-primary");
       submitBtn.classList.add("btn-success");
     }
 
-     // 8. Person speichern (Neu anlegen oder Aktualisieren)
     // 8. Person speichern (Neu anlegen oder Aktualisieren)
     async function speicherePerson(event) {
       event.preventDefault();
- 
+
       const { data: { user } } = await db.auth.getUser();
       if (!user) return alert("Bitte zuerst einloggen!");
- 
+
       const name = document.getElementById("nameInput").value;
       const birthday = document.getElementById("birthdayInput").value || null;
       const notes = document.getElementById("notesInput").value;
- 
+
       if (aktuelleBearbeitungsId === null) {
-        // Neu anlegen – .select('id').single() liefert die ID der neuen Person zurück
         const { data: neuePerson, error } = await db
           .from('persons')
           .insert([{ user_id: user.id, name, birthday, notes }])
           .select('id')
           .single();
- 
+
         if (error) {
           alert("Fehler beim Speichern: " + error.message);
         } else {
@@ -608,7 +698,7 @@
           .update({ name, birthday, notes })
           .eq('id', aktuelleBearbeitungsId)
           .eq('user_id', user.id);
- 
+
         if (error) {
           alert("Fehler beim Aktualisieren: " + error.message);
         } else {
@@ -619,10 +709,11 @@
           submitBtn.classList.add("btn-primary");
         }
       }
- 
+
       document.getElementById("personForm").reset();
       ladePersonen();
     }
+
     // 9. Button Zurück zur AppView
     document.getElementById("btnBack").addEventListener("click", () => {
       aktuellePersonId = null;
@@ -666,7 +757,7 @@
       const box = document.getElementById("jsonVorschlaegeBox");
       const liste = document.getElementById("jsonVorschlaegeListe");
 
-      const treffer = vorschlaegeMatrix[kategorie] || [];
+      const treffer = (typeof vorschlaegeMatrix !== "undefined" && vorschlaegeMatrix[kategorie]) || [];
 
       if (treffer.length === 0) {
         box.classList.add("d-none");
@@ -676,7 +767,7 @@
 
       box.classList.remove("d-none");
       liste.innerHTML = treffer.map(item => `
-        <button type="button" class="btn btn-sm btn-outline-primary" 
+        <button type="button" class="btn btn-sm btn-outline-primary"
           onclick="uebernehmeVorschlag('${esc(item.title)}')">
           + ${esc(item.title)}
         </button>
@@ -765,251 +856,359 @@
     }
 
     // 15. Geschenkideen & verschenkte Geschenke in der Einzelansicht (personView) anzeigen
+    const STATUS_LABEL = {
+      idee:    { text: "Idee",    klasse: "bg-secondary" },
+      geplant: { text: "Geplant", klasse: "bg-warning text-dark" },
+      besorgt: { text: "Besorgt", klasse: "bg-info text-dark" }
+    };
 
-// Status der Geschenkideen
-const STATUS_LABEL = {
-  idee:    { text: "Idee",    klasse: "bg-secondary" },
-  geplant: { text: "Geplant", klasse: "bg-warning text-dark" },
-  besorgt: { text: "Besorgt", klasse: "bg-info text-dark" }
-};
-async function ladeGeschenkeFuerPerson(personId) {
-  const { data: gifts, error } = await db
-    .from('gifts')
-    .select('*, occasions(name), gift_tasks(id, title, done)')
-    .eq('person_id', personId)
-    .order('created_at', { ascending: false });
+    // Laden und rendern sind getrennt
+    async function ladeGeschenkeFuerPerson(personId) {
+      const { data: gifts, error } = await db
+        .from('gifts')
+        .select('*, occasions(name, datum, fest, wiederkehrend), gift_tasks(id, title, done)')
+        .eq('person_id', personId)
+        .order('created_at', { ascending: false });
 
-  if (error) return;
-  geschenkeCache = gifts || [];
+      if (error) return;
+      if (personId !== aktuellePersonId) return;   // Person wurde inzwischen gewechselt
 
-  const ideenListe = document.getElementById("geschenkideenListe");
-  const verschenktListe = document.getElementById("verschenkteGeschenkeListe");
+      geschenkeCache = gifts || [];
+      rendereGeschenkeListen();
+    }
 
-  const ideen = (gifts || []).filter(g => g.status !== 'geschenkt');
-  const verschenkte = (gifts || []).filter(g => g.status === 'geschenkt');
+    // Zeichnet beide Listen aus dem Cache sortiert nach Auswahl
+    function rendereGeschenkeListen() {
+      const ideenListe = document.getElementById("geschenkideenListe");
+      const verschenktListe = document.getElementById("verschenkteGeschenkeListe");
 
-  ideenListe.innerHTML = ideen.length === 0
-    ? `<li class="list-group-item text-muted">Noch keine Geschenkideen gespeichert.</li>`
-    : ideen.map(g => {
-        const s = STATUS_LABEL[g.status] || STATUS_LABEL.idee;
+      document.getElementById("sortIdeenAuswahl").value = sortIdeen;
+      document.getElementById("sortVerschenktAuswahl").value = sortVerschenkt;
 
-        // Unteraufgaben nur im Status "geplant" anzeigen
-        const aufgaben = (g.gift_tasks || []).sort((a, b) => a.id - b.id);
-        const aufgabenHtml = g.status === 'geplant' ? `
-          <div class="mt-2 ps-3 border-start">
-            ${aufgaben.map(t => `
-              <div class="form-check d-flex align-items-center">
-                <input class="form-check-input me-2" type="checkbox"
-                       data-task-id="${t.id}" ${t.done ? "checked" : ""}>
-                <label class="form-check-label ${t.done ? "text-decoration-line-through text-muted" : ""}">
-                  ${esc(t.title)}
-                </label>
-                <button type="button" class="btn btn-sm btn-link text-danger ms-auto py-0"
-                        data-task-delete="${t.id}" title="Aufgabe löschen">✕</button>
-              </div>`).join("")}
-            <div class="input-group input-group-sm mt-2">
-              <input type="text" class="form-control" placeholder="Neue Aufgabe, z. B. Preis vergleichen"
-                     data-task-input="${g.id}">
-              <button type="button" class="btn btn-outline-primary" data-task-add="${g.id}">+</button>
-            </div>
-          </div>` : "";
+      const ideen = sortiereIdeen(geschenkeCache.filter(g => g.status !== 'geschenkt'), sortIdeen);
+      const verschenkte = sortiereVerschenkte(geschenkeCache.filter(g => g.status === 'geschenkt'), sortVerschenkt);
 
-        const statusOptionen = [
-          ["idee", "Idee"],
-          ["geplant", "Geplant"],
-          ["besorgt", "Besorgt"],
-          ["geschenkt", "Verschenkt"]
-        ].map(([wert, text]) =>
-          `<option value="${wert}" ${g.status === wert ? "selected" : ""}>${text}</option>`
+      ideenListe.innerHTML = ideen.length === 0
+        ? `<li class="list-group-item text-muted">Noch keine Geschenkideen gespeichert.</li>`
+        : ideen.map(g => {
+            const s = STATUS_LABEL[g.status] || STATUS_LABEL.idee;
+
+            // Unteraufgaben nur im Status "geplant" anzeigen
+            const aufgaben = (g.gift_tasks || []).sort((a, b) => a.id - b.id);
+            const aufgabenHtml = g.status === 'geplant' ? `
+              <div class="mt-2 ps-3 border-start">
+                ${aufgaben.map(t => `
+                  <div class="form-check d-flex align-items-center">
+                    <input class="form-check-input me-2" type="checkbox"
+                           data-task-id="${t.id}" ${t.done ? "checked" : ""}>
+                    <label class="form-check-label ${t.done ? "text-decoration-line-through text-muted" : ""}">
+                      ${esc(t.title)}
+                    </label>
+                    <button type="button" class="btn btn-sm btn-link text-danger ms-auto py-0"
+                            data-task-delete="${t.id}" title="Aufgabe löschen">✕</button>
+                  </div>`).join("")}
+                <div class="input-group input-group-sm mt-2">
+                  <input type="text" class="form-control" placeholder="Neue Aufgabe, z. B. Preis vergleichen"
+                         data-task-input="${g.id}">
+                  <button type="button" class="btn btn-outline-primary" data-task-add="${g.id}">+</button>
+                </div>
+              </div>` : "";
+
+            const statusOptionen = [
+              ["idee", "Idee"],
+              ["geplant", "Geplant"],
+              ["besorgt", "Besorgt"],
+              ["geschenkt", "Verschenkt"]
+            ].map(([wert, text]) =>
+              `<option value="${wert}" ${g.status === wert ? "selected" : ""}>${text}</option>`
+            ).join("");
+
+            // Anlass inkl. nächstem Termin 
+            const termin = anlassTermin(g.occasions, aktuellePerson);
+            const anlassBadge = g.occasions
+              ? `<span class="badge bg-light text-dark border ms-1">${esc(g.occasions.name)}${termin ? " · " + termin.toLocaleDateString("de-DE") : ""}</span>`
+              : "";
+
+            return `
+              <li class="list-group-item">
+                <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-start gap-2">
+                  <div class="text-break">
+                    <strong>${esc(g.title)}</strong>
+                    <span class="badge ${s.klasse} ms-1">${s.text}</span>
+                    ${anlassBadge}
+                    ${g.link ? `<a href="${esc(g.link)}" target="_blank" rel="noopener" class="ms-2 small">Link</a>` : ""}
+                    <div class="small text-muted">${esc(g.note) || ""}</div>
+                  </div>
+                  <div class="d-flex align-items-center gap-1 flex-shrink-0">
+                    <select class="form-select form-select-sm w-auto" data-status-select="${g.id}" aria-label="Status ändern">
+                      ${statusOptionen}
+                    </select>
+                    <button type="button" class="btn btn-sm btn-outline-danger" onclick="loescheGeschenk(${g.id})" title="Löschen">✕</button>
+                  </div>
+                </div>
+                ${aufgabenHtml}
+              </li>`;
+          }).join("");
+
+      verschenktListe.innerHTML = verschenkte.length === 0
+        ? `<li class="list-group-item text-muted">Noch keine verschenkten Geschenke vorhanden.</li>`
+        : verschenkte.map(g => `
+            <li class="list-group-item">
+              <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-start gap-2">
+                <div class="text-break">
+                  <strong>${esc(g.title)}</strong>
+                  ${g.occasions ? `<span class="badge bg-light text-dark border ms-1">${esc(g.occasions.name)}</span>` : ""}
+                  ${g.gift_date ? `<small class="text-muted ms-1">(am ${new Date(g.gift_date).toLocaleDateString("de-DE")})</small>` : ""}
+                  ${g.link ? `<a href="${esc(g.link)}" target="_blank" rel="noopener" class="ms-2 small">Link</a>` : ""}
+                  <div class="small text-muted">${esc(g.note) || ""}</div>
+                </div>
+                <div class="d-flex gap-1 flex-shrink-0">
+                  <button type="button" class="btn btn-sm btn-outline-secondary" onclick="setzeStatus(${g.id}, 'idee')">↩ Idee</button>
+                  <button type="button" class="btn btn-sm btn-outline-danger" onclick="loescheGeschenk(${g.id})" title="Löschen">✕</button>
+                </div>
+              </div>
+            </li>
+          `).join("");
+    }
+
+    // Status einer Geschenkidee ändern (idee / geplant / besorgt). "geschenkt" läuft über das Modal.
+    async function setzeStatus(giftId, status) {
+      const { error } = await db.from('gifts').update({ status, gift_date: null }).eq('id', giftId);
+      if (error) alert("Fehler: " + error.message);
+      if (aktuellePersonId) ladeGeschenkeFuerPerson(aktuellePersonId);
+    }
+
+    // Unteraufgabe hinzufügen
+    async function fuegeAufgabeHinzu(giftId, titel) {
+      titel = titel.trim();
+      if (!titel) return;
+      const { error } = await db.from('gift_tasks').insert([{ gift_id: giftId, title: titel }]);
+      if (error) return alert("Fehler beim Speichern der Aufgabe: " + error.message);
+      ladeGeschenkeFuerPerson(aktuellePersonId);
+    }
+
+    // Event Delegation für die Unteraufgaben
+    const ideenListeEl = document.getElementById("geschenkideenListe");
+
+    ideenListeEl.addEventListener("click", async (event) => {
+      const addBtn = event.target.closest("button[data-task-add]");
+      if (addBtn) {
+        const giftId = Number(addBtn.dataset.taskAdd);
+        const input = ideenListeEl.querySelector(`input[data-task-input="${giftId}"]`);
+        return fuegeAufgabeHinzu(giftId, input.value);
+      }
+
+      const delBtn = event.target.closest("button[data-task-delete]");
+      if (delBtn) {
+        const { error } = await db.from('gift_tasks').delete().eq('id', Number(delBtn.dataset.taskDelete));
+        if (error) return alert("Fehler beim Löschen: " + error.message);
+        ladeGeschenkeFuerPerson(aktuellePersonId);
+      }
+    });
+
+    // Abhaken
+    ideenListeEl.addEventListener("change", async (event) => {
+      const box = event.target.closest("input[data-task-id]");
+      if (!box) return;
+      const { error } = await db.from('gift_tasks')
+        .update({ done: box.checked })
+        .eq('id', Number(box.dataset.taskId));
+      if (error) {
+        alert("Fehler: " + error.message);
+        box.checked = !box.checked;
+        return;
+      }
+      ladeGeschenkeFuerPerson(aktuellePersonId);
+    });
+
+    // Enter im Eingabefeld = Hinzufügen
+    ideenListeEl.addEventListener("keydown", (event) => {
+      const input = event.target.closest("input[data-task-input]");
+      if (input && event.key === "Enter") {
+        event.preventDefault();
+        fuegeAufgabeHinzu(Number(input.dataset.taskInput), input.value);
+      }
+    });
+
+    // Dropdown-Änderung in der Ideenliste
+    ideenListeEl.addEventListener("change", (event) => {
+      const sel = event.target.closest("select[data-status-select]");
+      if (!sel) return;
+      const giftId = Number(sel.dataset.statusSelect);
+      if (sel.value === "geschenkt") {
+        oeffneVerschenktModal(giftId);
+      } else {
+        setzeStatus(giftId, sel.value);
+      }
+    });
+
+    // Modal öffnen: Anlass (vorausgewählt, falls vorhanden) + Datum (Standard: heute)
+    async function oeffneVerschenktModal(giftId) {
+      const gift = geschenkeCache.find(g => g.id === giftId);
+      if (!gift) return;
+
+      const { data: { user } } = await db.auth.getUser();
+      if (!user) return alert("Bitte zuerst einloggen!");
+
+      const { data: anlaesse, error } = await db
+        .from('occasions')
+        .select('id, name')
+        .or(`user_id.is.null,user_id.eq.${user.id}`)
+        .order('name', { ascending: true });
+
+      if (error) {
+        alert("Anlässe konnten nicht geladen werden: " + error.message);
+        ladeGeschenkeFuerPerson(aktuellePersonId);   // Dropdown zurücksetzen
+        return;
+      }
+
+      verschenktGiftId = giftId;
+      verschenktGespeichert = false;
+
+      document.getElementById("verschenktTitel").textContent = gift.title;
+      document.getElementById("verschenktAnlass").innerHTML =
+        `<option value="">Bitte Anlass wählen...</option>` +
+        anlaesse.map(a =>
+          `<option value="${a.id}" ${a.id === gift.occasion_id ? "selected" : ""}>${esc(a.name)}</option>`
         ).join("");
 
-        return `
-          <li class="list-group-item">
-            <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-start gap-2">
-              <div class="text-break">
-                <strong>${esc(g.title)}</strong>
-                <span class="badge ${s.klasse} ms-1">${s.text}</span>
-                ${g.occasions ? `<span class="badge bg-light text-dark border ms-1">${esc(g.occasions.name)}</span>` : ""}
-                ${g.link ? `<a href="${esc(g.link)}" target="_blank" rel="noopener" class="ms-2 small">Link</a>` : ""}
-                <div class="small text-muted">${esc(g.note) || ""}</div>
-              </div>
-              <div class="d-flex align-items-center gap-1 flex-shrink-0">
-                <select class="form-select form-select-sm w-auto" data-status-select="${g.id}" aria-label="Status ändern">
-                  ${statusOptionen}
-                </select>
-                <button type="button" class="btn btn-sm btn-outline-danger" onclick="loescheGeschenk(${g.id})" title="Löschen">✕</button>
-              </div>
-            </div>
-            ${aufgabenHtml}
-          </li>`;
-      }).join("");
+      const heute = new Date(Date.now() - new Date().getTimezoneOffset() * 60000)
+        .toISOString().split("T")[0];
+      document.getElementById("verschenktDatum").value = gift.gift_date || heute;
 
-   verschenktListe.innerHTML = verschenkte.length === 0
-    ? `<li class="list-group-item text-muted">Noch keine verschenkten Geschenke vorhanden.</li>`
-    : verschenkte.map(g => `
-        <li class="list-group-item">
-          <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-start gap-2">
-            <div class="text-break">
-              <strong>${esc(g.title)}</strong>
-              ${g.occasions ? `<span class="badge bg-light text-dark border ms-1">${esc(g.occasions.name)}</span>` : ""}
-              ${g.gift_date ? `<small class="text-muted ms-1">(am ${new Date(g.gift_date).toLocaleDateString("de-DE")})</small>` : ""}
-              ${g.link ? `<a href="${esc(g.link)}" target="_blank" rel="noopener" class="ms-2 small">Link</a>` : ""}
-              <div class="small text-muted">${esc(g.note) || ""}</div>
-            </div>
-            <div class="d-flex gap-1 flex-shrink-0">
-              <button type="button" class="btn btn-sm btn-outline-secondary" onclick="setzeStatus(${g.id}, 'idee')">↩ Idee</button>
-              <button type="button" class="btn btn-sm btn-outline-danger" onclick="loescheGeschenk(${g.id})" title="Löschen">✕</button>
-            </div>
-          </div>
-        </li>
-      `).join("");
-}
+      bootstrap.Modal.getOrCreateInstance(document.getElementById("verschenktModal")).show();
+    }
 
-// Status einer Geschenkidee ändern (idee / geplant / besorgt / geschenkt)
-async function setzeStatus(giftId, status) {
-  const { error } = await db.from('gifts').update({ status, gift_date: null }).eq('id', giftId);
-  if (error) alert("Fehler: " + error.message);
-  if (aktuellePersonId) ladeGeschenkeFuerPerson(aktuellePersonId);
-}
+    // Speichern: Status, Anlass und Datum setzen (Link und Notiz bleiben unberührt)
+    document.getElementById("verschenktForm").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const occasion_id = Number(document.getElementById("verschenktAnlass").value);
+      const gift_date = document.getElementById("verschenktDatum").value;
+      if (!occasion_id || !gift_date) return;
 
-// Unteraufgabe hinzufügen
-async function fuegeAufgabeHinzu(giftId, titel) {
-  titel = titel.trim();
-  if (!titel) return;
-  const { error } = await db.from('gift_tasks').insert([{ gift_id: giftId, title: titel }]);
-  if (error) return alert("Fehler beim Speichern der Aufgabe: " + error.message);
-  ladeGeschenkeFuerPerson(aktuellePersonId);
-}
-
-// Event Delegation für die Unteraufgaben 
-const ideenListeEl = document.getElementById("geschenkideenListe");
-
-ideenListeEl.addEventListener("click", async (event) => {
-  const addBtn = event.target.closest("button[data-task-add]");
-  if (addBtn) {
-    const giftId = Number(addBtn.dataset.taskAdd);
-    const input = ideenListeEl.querySelector(`input[data-task-input="${giftId}"]`);
-    return fuegeAufgabeHinzu(giftId, input.value);
-  }
-
-  const delBtn = event.target.closest("button[data-task-delete]");
-  if (delBtn) {
-    const { error } = await db.from('gift_tasks').delete().eq('id', Number(delBtn.dataset.taskDelete));
-    if (error) return alert("Fehler beim Löschen: " + error.message);
-    ladeGeschenkeFuerPerson(aktuellePersonId);
-  }
-});
-
-// Abhaken
-ideenListeEl.addEventListener("change", async (event) => {
-  const box = event.target.closest("input[data-task-id]");
-  if (!box) return;
-  const { error } = await db.from('gift_tasks')
-    .update({ done: box.checked })
-    .eq('id', Number(box.dataset.taskId));
-  if (error) {
-    alert("Fehler: " + error.message);
-    box.checked = !box.checked;
-    return;
-  }
-  ladeGeschenkeFuerPerson(aktuellePersonId);
-});
-
-// Enter im Eingabefeld = Hinzufügen
-ideenListeEl.addEventListener("keydown", (event) => {
-  const input = event.target.closest("input[data-task-input]");
-  if (input && event.key === "Enter") {
-    event.preventDefault();
-    fuegeAufgabeHinzu(Number(input.dataset.taskInput), input.value);
-  }
-});
-
-// Dropdown-Änderung in der Ideenliste
-ideenListeEl.addEventListener("change", (event) => {
-  const sel = event.target.closest("select[data-status-select]");
-  if (!sel) return;
-  const giftId = Number(sel.dataset.statusSelect);
-  if (sel.value === "geschenkt") {
-    oeffneVerschenktModal(giftId);
-  } else {
-    setzeStatus(giftId, sel.value);
-  }
-});
-
-// Modal öffnen: Anlass (vorausgewählt, falls vorhanden) + Datum (Standard: heute)
-async function oeffneVerschenktModal(giftId) {
-  const gift = geschenkeCache.find(g => g.id === giftId);
-  if (!gift) return;
-
-  const { data: { user } } = await db.auth.getUser();
-  if (!user) return alert("Bitte zuerst einloggen!");
-
-  const { data: anlaesse, error } = await db
-    .from('occasions')
-    .select('id, name')
-    .or(`user_id.is.null,user_id.eq.${user.id}`)
-    .order('name', { ascending: true });
-
-  if (error) {
-    alert("Anlässe konnten nicht geladen werden: " + error.message);
-    ladeGeschenkeFuerPerson(aktuellePersonId);   // Dropdown zurücksetzen
-    return;
-  }
-
-  verschenktGiftId = giftId;
-  verschenktGespeichert = false;
-
-  document.getElementById("verschenktTitel").textContent = gift.title;
-  document.getElementById("verschenktAnlass").innerHTML =
-    `<option value="">Bitte Anlass wählen...</option>` +
-    anlaesse.map(a =>
-      `<option value="${a.id}" ${a.id === gift.occasion_id ? "selected" : ""}>${esc(a.name)}</option>`
-    ).join("");
-
-  const heute = new Date(Date.now() - new Date().getTimezoneOffset() * 60000)
-    .toISOString().split("T")[0];
-  document.getElementById("verschenktDatum").value = gift.gift_date || heute;
-
-  bootstrap.Modal.getOrCreateInstance(document.getElementById("verschenktModal")).show();
-}
-
-// Speichern: Status, Anlass und Datum setzen (Link und Notiz bleiben unberührt)
-document.getElementById("verschenktForm").addEventListener("submit", async (event) => {
-  event.preventDefault();
-  const occasion_id = Number(document.getElementById("verschenktAnlass").value);
-  const gift_date = document.getElementById("verschenktDatum").value;
-  if (!occasion_id || !gift_date) return;
-
-  const { error } = await db
-    .from('gifts')
-    .update({ status: 'geschenkt', occasion_id, gift_date })
-    .eq('id', verschenktGiftId);
-
-  if (error) return alert("Fehler beim Speichern: " + error.message);
-
-  verschenktGespeichert = true;
-  bootstrap.Modal.getInstance(document.getElementById("verschenktModal")).hide();
-  if (aktuellePersonId) ladeGeschenkeFuerPerson(aktuellePersonId);
-});
-
-// Abbruch/Schließen ohne Speichern: Liste neu laden, damit das Dropdown wieder den alten Status zeigt
-document.getElementById("verschenktModal").addEventListener("hidden.bs.modal", () => {
-  if (!verschenktGespeichert && aktuellePersonId) ladeGeschenkeFuerPerson(aktuellePersonId);
-  verschenktGiftId = null;
-});
-
-
-    // Geschenkidee in "Verschenktes Geschenk" umwandeln
-    async function alsGeschenktMarkieren(giftId) {
-      const heute = new Date().toISOString().split('T')[0];
       const { error } = await db
         .from('gifts')
-        .update({ status: 'geschenkt', gift_date: heute })
-        .eq('id', giftId);
+        .update({ status: 'geschenkt', occasion_id, gift_date })
+        .eq('id', verschenktGiftId);
 
-      if (error) alert("Fehler: " + error.message);
-      else if (aktuellePersonId) ladeGeschenkeFuerPerson(aktuellePersonId);
+      if (error) return alert("Fehler beim Speichern: " + error.message);
+
+      verschenktGespeichert = true;
+      bootstrap.Modal.getInstance(document.getElementById("verschenktModal")).hide();
+      if (aktuellePersonId) ladeGeschenkeFuerPerson(aktuellePersonId);
+    });
+
+    // Abbruch/Schließen ohne Speichern: Liste neu laden, damit das Dropdown wieder den alten Status zeigt
+    document.getElementById("verschenktModal").addEventListener("hidden.bs.modal", () => {
+      if (!verschenktGespeichert && aktuellePersonId) ladeGeschenkeFuerPerson(aktuellePersonId);
+      verschenktGiftId = null;
+    });
+
+    
+    // Die nächsten drei kommenden Anlässe über alle Personen des Nutzers
+    async function ladeNaechsteAnlaesse() {
+      const container = document.getElementById("naechsteAnlaesse");
+      try {
+        const personen = personenCache;
+        if (personen.length === 0) {
+          container.innerHTML = `<div class="col-12 text-muted small">Noch keine Personen – keine anstehenden Anlässe.</div>`;
+          return;
+        }
+
+        const ids = personen.map(p => p.id);
+        const personMap = new Map(personen.map(p => [p.id, p]));
+
+        const [zRes, gRes] = await Promise.all([
+          db.from('person_occasions')
+            .select('person_id, occasion_id, occasions(id, name, datum, fest, wiederkehrend)')
+            .in('person_id', ids),
+          db.from('gifts')
+            .select('person_id, occasion_id')
+            .in('person_id', ids)
+            .neq('status', 'geschenkt')
+        ]);
+        if (zRes.error || gRes.error) throw (zRes.error || gRes.error);
+
+        // Offene Ideen je Person + Anlass zählen
+        const offenMap = new Map();
+        (gRes.data || []).forEach(g => {
+          if (g.occasion_id == null) return;
+          const key = `${g.person_id}-${g.occasion_id}`;
+          offenMap.set(key, (offenMap.get(key) || 0) + 1);
+        });
+
+        // Termine sammeln: Geburtstag = ein Eintrag pro Person, andere Anlässe = ein Eintrag für alle Personen
+        const termine = new Map();
+        (zRes.data || []).forEach(z => {
+          const a = z.occasions;
+          const p = personMap.get(z.person_id);
+          if (!a || !p) return;
+          const datum = anlassTermin(a, p);
+          if (!datum) return;
+
+          const istGeburtstag = a.fest === 1 && (a.name || "").toLowerCase() === "geburtstag";
+          const key = istGeburtstag ? `geb-${p.id}` : `anl-${a.id}`;
+          if (!termine.has(key)) termine.set(key, { datum, titel: a.name, namen: [], ids: [], offen: 0 });
+          const t = termine.get(key);
+          t.namen.push(p.name);
+          t.ids.push(p.id);
+          t.offen += offenMap.get(`${p.id}-${a.id}`) || 0;
+        });
+
+        const top = [...termine.values()]
+          .sort((a, b) => vergleiche(a.datum.getTime(), b.datum.getTime()) || a.titel.localeCompare(b.titel, "de"))
+          .slice(0, 3);
+
+        if (top.length === 0) {
+          container.innerHTML = `<div class="col-12 text-muted small">Keine anstehenden Anlässe gefunden.</div>`;
+          return;
+        }
+
+        container.innerHTML = top.map(t => {
+          const tage = tageBis(t.datum);
+          const einePerson = t.ids.length === 1;
+          const personenText = t.namen.length <= 2
+            ? t.namen.join(", ")
+            : `${t.namen.slice(0, 2).join(", ")} +${t.namen.length - 2} weitere`;
+          const offenText = t.offen === 0
+            ? `<span class="text-danger">Noch keine Geschenkidee</span>`
+            : `${t.offen} offene Geschenkidee${t.offen === 1 ? "" : "n"}`;
+          return `
+            <div class="col-12 col-md-4">
+              <div class="card shadow-sm border-0 h-100" ${einePerson ? `data-person-id="${t.ids[0]}" style="cursor: pointer;"` : ""}>
+                <div class="card-body">
+                  <div class="small text-muted">${t.datum.toLocaleDateString("de-DE")} · ${tageText(tage)}</div>
+                  <div class="fw-bold">${esc(t.titel)}</div>
+                  <div class="text-break">${esc(personenText)}</div>
+                  <div class="small text-muted mt-1">${offenText}</div>
+                </div>
+              </div>
+            </div>`;
+        }).join("");
+      } catch (e) {
+        container.innerHTML = `<div class="col-12 text-danger small">Anlässe konnten nicht geladen werden: ${esc(e.message)}</div>`;
+      }
     }
+
+    // Klick auf eine Karte mit genau einer Person öffnet deren Personenansicht
+    document.getElementById("naechsteAnlaesse").addEventListener("click", (event) => {
+      const karte = event.target.closest("[data-person-id]");
+      if (karte) oeffnePerson(Number(karte.dataset.personId));
+    });
+
+    // Sortierung umschalten: nur neu zeichnen, kein Datenbankzugriff
+    document.getElementById("sortIdeenAuswahl").addEventListener("change", (event) => {
+      sortIdeen = event.target.value;
+      speichereSortierung("sortIdeen", sortIdeen);
+      rendereGeschenkeListen();
+    });
+    document.getElementById("sortVerschenktAuswahl").addEventListener("change", (event) => {
+      sortVerschenkt = event.target.value;
+      speichereSortierung("sortVerschenkt", sortVerschenkt);
+      rendereGeschenkeListen();
+    });
+
+    // ===== ENDE NEU: Nächste Anlässe (Top 3) + Sortier-Listener =====
 
     // Geschenk / Idee löschen
     async function loescheGeschenk(giftId) {
@@ -1019,19 +1218,19 @@ document.getElementById("verschenktModal").addEventListener("hidden.bs.modal", (
         ladeGeschenkeFuerPerson(aktuellePersonId);
       }
     }
-    
+
     // 16. Anlässe der aktuellen Person anzeigen + Dropdown mit noch freien Anlässen füllen
     async function ladeAnlaesseFuerPerson() {
       const personId = aktuellePersonId;   // merken, für Schutz gegen "zu späte" Antworten
       const { data: { user } } = await db.auth.getUser();
       if (!user || !personId) return;
- 
+
       // (a) Alle Anlässe, die dieser Person zugeordnet sind
       const { data: zuordnungen, error: fehlerZ } = await db
         .from('person_occasions')
         .select('id, occasion_id, occasions(id, name, datum, fest, wiederkehrend)')
         .eq('person_id', personId);
- 
+
       // (b) Alle Anlässe, die der Nutzer verwenden darf
       //     (feste = user_id leer, eigene = seine ID)
       const { data: alleAnlaesse, error: fehlerA } = await db
@@ -1039,25 +1238,25 @@ document.getElementById("verschenktModal").addEventListener("hidden.bs.modal", (
         .select('id, name, fest')
         .or(`user_id.is.null,user_id.eq.${user.id}`)
         .order('name', { ascending: true });
- 
+
       // Hat der Nutzer inzwischen eine andere Person geöffnet? Dann Ergebnis verwerfen.
       if (personId !== aktuellePersonId) return;
- 
+
       const anlassListe = document.getElementById("anlassListe");
       const anlassAuswahl = document.getElementById("anlassAuswahl");
- 
+
       // Fehlerausgabe, falls ein Datenbankfehler auftritt
       if (fehlerZ || fehlerA) {
         anlassListe.innerHTML = `<li class="list-group-item text-danger">Anlässe konnten nicht geladen werden: ${esc((fehlerZ || fehlerA).message)}</li>`;
         return;
       }
- 
+
       // Liste der gewählten Anlässe: feste zuerst, dann alphabetisch
       const sortiert = zuordnungen
         .filter(z => z.occasions)
         .sort((a, b) => (b.occasions.fest - a.occasions.fest)
           || a.occasions.name.localeCompare(b.occasions.name, "de"));
- 
+
       anlassListe.innerHTML = sortiert.length === 0
         ? `<li class="list-group-item text-muted">Keine Anlässe ausgewählt.</li>`
         : sortiert.map(z => {
@@ -1077,16 +1276,16 @@ document.getElementById("verschenktModal").addEventListener("hidden.bs.modal", (
                 </div>
               </li>`;
           }).join("");
- 
+
       // Dropdown: nur Anlässe, die die Person noch NICHT hat
       const gewaehlteIds = new Set(zuordnungen.map(z => z.occasion_id));
       const frei = alleAnlaesse.filter(a => !gewaehlteIds.has(a.id));
- 
+
       anlassAuswahl.innerHTML = frei.length === 0
         ? `<option value="">Keine weiteren Anlässe vorhanden</option>`
         : frei.map(a => `<option value="${a.id}">${esc(a.name)}</option>`).join("");
       document.getElementById("btnAnlassHinzu").disabled = frei.length === 0;
- 
+
       // Eigene Anlässe (fest = 0) zum Löschen anbieten – Geburtstag/Weihnachten erscheinen hier nie
       const eigene = alleAnlaesse.filter(a => a.fest !== 1);
       document.getElementById("eigeneAnlaesseListe").innerHTML = eigene.length === 0
@@ -1099,93 +1298,92 @@ document.getElementById("verschenktModal").addEventListener("hidden.bs.modal", (
                 data-loesche-anlass-name="${esc(a.name)}">Löschen</button>
             </li>`).join("");
     }
- 
+
     // Abwählen: Klick auf "✕" in der Anlassliste (Event Delegation, einmal registriert)
     document.getElementById("anlassListe").addEventListener("click", async (event) => {
       const btn = event.target.closest("button[data-zuordnung-id]");
       if (!btn) return;
- 
+
       // Es wird nur die Zuordnung gelöscht – der Anlass und die Geschenkideen bleiben bestehen
       const { error } = await db
         .from('person_occasions')
         .delete()
         .eq('id', Number(btn.dataset.zuordnungId));
- 
+
       if (error) return alert("Fehler beim Abwählen: " + error.message);
       ladeAnlaesseFuerPerson();
     });
- 
+
     // Vorhandenen Anlass hinzufügen
     document.getElementById("btnAnlassHinzu").addEventListener("click", async () => {
       const occasionId = Number(document.getElementById("anlassAuswahl").value);
       if (!occasionId || !aktuellePersonId) return;
- 
+
       const error = await ordneAnlassZu(aktuellePersonId, occasionId);
       // 23505 = Unique-Regel verletzt = Anlass ist schon zugeordnet (kein echter Fehler)
       if (error && error.code !== '23505') return alert("Fehler beim Zuordnen: " + error.message);
       ladeAnlaesseFuerPerson();
     });
- 
+
     // Neuen Anlass erstellen und direkt dieser Person zuordnen
     document.getElementById("btnAnlassNeu").addEventListener("click", async () => {
       const { data: { user } } = await db.auth.getUser();
       if (!user || !aktuellePersonId) return;
- 
+
       const name = document.getElementById("neuerAnlassName").value.trim();
       const datum = document.getElementById("neuerAnlassDatum").value || null;
       const wiederkehrend = document.getElementById("neuerAnlassWiederkehrend").checked ? 1 : 0;
- 
+
       if (!name) return alert("Bitte einen Namen für den Anlass eingeben.");
- 
+
       // Schritt 1: Anlass anlegen. .select('id').single() liefert die neue ID zurück
       const { data: neuerAnlass, error } = await db
         .from('occasions')
         .insert([{ user_id: user.id, name, fest: 0, wiederkehrend, datum }])
         .select('id')
         .single();
- 
+
       if (error) return alert("Fehler beim Erstellen des Anlasses: " + error.message);
- 
+
       // Schritt 2: Anlass dieser Person zuordnen
       const fehlerZuordnung = await ordneAnlassZu(aktuellePersonId, neuerAnlass.id);
       if (fehlerZuordnung) alert("Anlass wurde erstellt, aber die Zuordnung ist fehlgeschlagen: " + fehlerZuordnung.message);
- 
+
       document.getElementById("neuerAnlassName").value = "";
       document.getElementById("neuerAnlassDatum").value = "";
       document.getElementById("neuerAnlassWiederkehrend").checked = false;
       ladeAnlaesseFuerPerson();
     });
- 
+
     // Eigenen Anlass endgültig löschen (bei allen Personen)
     document.getElementById("eigeneAnlaesseListe").addEventListener("click", async (event) => {
       const btn = event.target.closest("button[data-loesche-anlass-id]");
       if (!btn) return;
- 
+
       const anlassId = Number(btn.dataset.loescheAnlassId);
       const anlassName = btn.dataset.loescheAnlassName;
- 
+
       const { data: { user } } = await db.auth.getUser();
       if (!user) return;
- 
+
       // Wie viele Geschenke hängen an diesem Anlass? (nur für die Rückfrage)
       const { count } = await db
         .from('gifts')
         .select('id', { count: 'exact', head: true })
         .eq('occasion_id', anlassId);
- 
+
       const hinweis = count > 0
         ? `\n\n${count} Geschenk(e)/Idee(n) bleiben erhalten, verlieren aber die Zuordnung zu diesem Anlass.`
         : "";
       if (!confirm(`Anlass "${anlassName}" bei allen Personen löschen?${hinweis}`)) return;
- 
-      
+
       // 1. Geschenke vom Anlass lösen, damit sie erhalten bleiben
       const { error: fehlerG } = await db
         .from('gifts')
         .update({ occasion_id: null })
         .eq('occasion_id', anlassId);
       if (fehlerG) return alert("Fehler bei den Geschenken: " + fehlerG.message);
- 
+
       // 2. Anlass löschen. .select('id') liefert die tatsächlich gelöschten Zeilen zurück
       const { data: geloescht, error } = await db
         .from('occasions')
@@ -1194,31 +1392,329 @@ document.getElementById("verschenktModal").addEventListener("hidden.bs.modal", (
         .eq('user_id', user.id)
         .eq('fest', 0)
         .select('id');
- 
+
       if (error) return alert("Fehler beim Löschen: " + error.message);
       if (!geloescht || geloescht.length === 0) {
         return alert("Der Anlass wurde nicht gelöscht (fehlende Berechtigung in der Datenbank).");
       }
- 
+
       ladeAnlaesseFuerPerson();
       if (aktuellePersonId) ladeGeschenkeFuerPerson(aktuellePersonId);
     });
- 
+
     // Ordnet einer Person alle festen Anlässe zu (Geburtstag, Weihnachten)
     async function ordneFesteAnlaesseZu(personId) {
       const { data: feste, error } = await db.from('occasions').select('id').eq('fest', 1);
       if (error || !feste || feste.length === 0) return;
- 
+
       // Mehrere Zeilen mit einem einzigen insert
       const zeilen = feste.map(a => ({ person_id: personId, occasion_id: a.id }));
       const { error: fehler2 } = await db.from('person_occasions').insert(zeilen);
       if (fehler2) alert("Feste Anlässe konnten nicht zugeordnet werden: " + fehler2.message);
     }
 
+    // 17. EmailJS Konfiguration (FA-10: Wöchentliche Statusmail vor Weihnachten)
+    const EMAILJS_PUBLIC_KEY  = "ctiRUrVd5q9VYab3F";
+    const EMAILJS_SERVICE_ID  = "service_tdmgcr6";
+    const EMAILJS_TEMPLATE_ID = "template_p9fb6sp";
+
+    if (window.emailjs) {
+      emailjs.init({ publicKey: EMAILJS_PUBLIC_KEY });
+    }
+
+    async function pruefeUndSendeWeihnachtsMail(user, manuellKlick = false) {
+      if (!user?.email || !window.emailjs) return;
+
+      // 1. Zeitraum prüfen: nur 1. November bis 24. Dezember
+      const heute = new Date();
+      const monat = heute.getMonth() + 1; // 11 = Nov, 12 = Dez
+      const tag = heute.getDate();
+      const istVorweihnachtszeit = (monat === 11 && tag >= 1) || (monat === 12 && tag <= 24);
+
+      if (!istVorweihnachtszeit) {
+        if (manuellKlick) {
+          alert("Der Versand der Weihnachts-Statusmail ist nur im Zeitraum vom 01.11. bis 24.12. aktiv.");
+        }
+        return;
+      }
+
+      // 2. Wöchentlichen Abstand prüfen (7 Tage – gilt auch beim Button-Klick!)
+      const storageKey = `weihnachtsmail_letzter_versand_${user.id}`;
+      const letzterVersand = Number(localStorage.getItem(storageKey) || 0);
+      const siebenTageMs = 7 * 24 * 60 * 60 * 1000;
+
+      if (Date.now() - letzterVersand < siebenTageMs) {
+        if (manuellKlick) {
+          const restTage = Math.ceil((siebenTageMs - (Date.now() - letzterVersand)) / (24 * 60 * 60 * 1000));
+          alert(`Die Statusmail wurde bereits versendet. Der nächste Versand ist erst in ${restTage} Tag(en) möglich.`);
+        }
+        return;
+      }
+
+      // 3. Eigene Personen, Geschenkideen und offene Aufgaben laden
+      const { data: personen, error } = await db
+        .from('persons')
+        .select('id, name, gifts(title, status, gift_tasks(title, done))')
+        .eq('user_id', user.id)
+        .order('name', { ascending: true });
+
+      if (error || !personen || personen.length === 0) {
+        if (manuellKlick) {
+          alert("Es sind noch keine Personen angelegt, für die eine Statusmail erstellt werden kann.");
+        }
+        return;
+      }
+
+      // 4. HTML-Übersicht für Desktop & Smartphone bauen
+      const kartenHtml = personen.map(p => {
+        const aktiveGeschenke = (p.gifts || []).filter(g => g.status !== 'geschenkt');
+
+        if (aktiveGeschenke.length === 0) {
+          return `
+            <div style="border:1px solid #dee2e6; border-radius:8px; padding:12px; margin-bottom:12px; background:#ffffff;">
+              <h3 style="margin:0 0 4px 0; font-size:16px; color:#0d6efd;">${esc(p.name)}</h3>
+              <p style="margin:0; color:#6c757d; font-size:14px;">Noch keine Geschenkideen hinterlegt.</p>
+            </div>`;
+        }
+
+        const zeilen = aktiveGeschenke.map(g => {
+          const statusBadge = g.status === 'besorgt'
+            ? `<span style="background:#d1e7dd; color:#0f5132; padding:2px 6px; border-radius:4px; font-size:12px;">✓ Besorgt</span>`
+            : `<span style="background:#fff3cd; color:#664d03; padding:2px 6px; border-radius:4px; font-size:12px;">Offen (${esc(g.status)})</span>`;
+
+          const offeneAufgaben = (g.gift_tasks || []).filter(t => !t.done);
+          const aufgabenText = offeneAufgaben.length > 0
+            ? `<div style="font-size:13px; color:#495057; margin-top:4px;">Offene Aufgaben: ${offeneAufgaben.map(t => `• ${esc(t.title)}`).join(', ')}</div>`
+            : '';
+
+          return `<li style="margin-bottom:8px;"><strong>${esc(g.title)}</strong> ${statusBadge}${aufgabenText}</li>`;
+        }).join('');
+
+        return `
+          <div style="border:1px solid #dee2e6; border-radius:8px; padding:12px; margin-bottom:12px; background:#ffffff;">
+            <h3 style="margin:0 0 6px 0; font-size:16px; color:#0d6efd;">${esc(p.name)}</h3>
+            <ul style="padding-left:18px; margin:0;">${zeilen}</ul>
+          </div>`;
+      }).join('');
+
+      const inhaltHtml = `
+        <div style="font-family:Arial, sans-serif; max-width:600px; margin:0 auto; padding:16px; background:#f8f9fa; color:#212529;">
+          <h2 style="color:#0d6efd; margin-top:0;">Dein wöchentlicher Weihnachts-Planungsstand</h2>
+          <p style="font-size:14px;">Hallo! Hier ist deine aktuelle Übersicht für alle angelegten Personen:</p>
+          ${kartenHtml}
+          <p style="font-size:12px; color:#6c757d; margin-top:16px;">Gesendet vom Geschenke-Manager (https://geschenkemanager.pages.dev)</p>
+        </div>`;
+
+      // 5. Über EmailJS absenden
+      try {
+        await emailjs.send(EMAILJS_SERVICE_ID, EMAILJS_TEMPLATE_ID, {
+          to_email: user.email,
+          betreff: "Geschenke-Manager: Dein Weihnachts-Planungsstand",
+          inhalt_html: inhaltHtml
+        });
+        localStorage.setItem(storageKey, String(Date.now()));
+        if (manuellKlick) {
+          alert("Statusmail wurde erfolgreich an " + user.email + " versendet! Der nächste Versand ist in 7 Tagen wieder möglich.");
+        }
+      } catch (err) {
+        console.error("EmailJS-Fehler:", err);
+        if (manuellKlick) {
+          alert("Fehler beim Mailversand: " + (err.text || err.message || err));
+        }
+      }
+    }
+
+    // 18. FA-09: Monatliche Geburtstags-Erinnerung für den Folgemonat inkl. Geschenkideen
+    const MONATSNAMEN = [
+      "Januar", "Februar", "März", "April", "Mai", "Juni",
+      "Juli", "August", "September", "Oktober", "November", "Dezember"
+    ];
+
+    async function pruefeUndSendeGeburtstagsMail(user, manuellKlick = false) {
+      if (!user?.email || !window.emailjs) return;
+
+      const heute = new Date();
+      const aktuellesJahr = heute.getFullYear();
+      const aktuellerMonat = heute.getMonth() + 1; // 1–12
+      const folgeMonat = (aktuellerMonat % 12) + 1; // Jahreswechsel: 12 -> 1
+      const folgeMonatName = MONATSNAMEN[folgeMonat - 1];
+
+      // 1. Monatliche Sperre prüfen (1x pro Kalendermonat)
+      const monatKey = `geburtstagsmail_versand_${user.id}_${aktuellesJahr}_${aktuellerMonat}`;
+      const bereitsVersendet = Number(localStorage.getItem(monatKey) || 0);
+
+      if (bereitsVersendet > 0) {
+        if (manuellKlick) {
+          alert(`Die Geburtstags-Erinnerung für ${folgeMonatName} wurde in diesem Monat bereits versendet.`);
+        }
+        return;
+      }
+
+      // 2. Personen und deren noch nicht verschenkte Geschenkideen abrufen
+      const { data: personen, error } = await db
+        .from('persons')
+        .select('id, name, birthday, gifts(title, status)')
+        .eq('user_id', user.id)
+        .not('birthday', 'is', null);
+
+      if (error || !personen) return;
+
+      // 3. Personen mit Geburtstag im Folgemonat filtern (inkl. 29.02. ohne Zeitzonen-Shift)
+      const geburtstagskinder = personen
+        .filter(p => {
+          const teile = String(p.birthday).split('-'); // Format: YYYY-MM-DD
+          if (teile.length < 3) return false;
+          const gebMonat = Number(teile[1]);
+          return gebMonat === folgeMonat;
+        })
+        .sort((a, b) => {
+          const tagA = Number(String(a.birthday).split('-')[2]);
+          const tagB = Number(String(b.birthday).split('-')[2]);
+          return tagA - tagB;
+        });
+
+      // Akzeptanzkriterium: Keine Geburtstage im Folgemonat -> keine Mail versenden
+      if (geburtstagskinder.length === 0) {
+        if (manuellKlick) {
+          alert(`Für ${folgeMonatName} sind keine Geburtstage hinterlegt – es wurde keine E-Mail versendet.`);
+        }
+        return;
+      }
+
+      // 4. HTML-Mail bauen
+      const kartenHtml = geburtstagskinder.map(p => {
+        const [, , tagStr] = String(p.birthday).split('-');
+        const datumAnzeige = `${tagStr}.${String(folgeMonat).padStart(2, '0')}.`;
+        const ideen = (p.gifts || []).filter(g => g.status !== 'geschenkt');
+
+        const ideenHtml = ideen.length === 0
+          ? `<p style="margin:0; color:#6c757d; font-size:14px;">Noch keine Geschenkideen gespeichert.</p>`
+          : `<ul style="padding-left:18px; margin:0;">${ideen.map(g =>
+              `<li style="margin-bottom:4px;"><strong>${esc(g.title)}</strong> <span style="color:#6c757d; font-size:12px;">(${esc(g.status)})</span></li>`
+            ).join('')}</ul>`;
+
+        return `
+          <div style="border:1px solid #dee2e6; border-radius:8px; padding:12px; margin-bottom:12px; background:#ffffff;">
+            <h3 style="margin:0 0 6px 0; font-size:16px; color:#0d6efd;">${esc(p.name)} – Geburtstag am ${datumAnzeige}</h3>
+            ${ideenHtml}
+          </div>`;
+      }).join('');
+
+      const inhaltHtml = `
+        <div style="font-family:Arial, sans-serif; max-width:600px; margin:0 auto; padding:16px; background:#f8f9fa; color:#212529;">
+          <h2 style="color:#0d6efd; margin-top:0;">Geburtstage im ${folgeMonatName}</h2>
+          <p style="font-size:14px;">Hallo! Folgende Personen haben im nächsten Monat (${folgeMonatName}) Geburtstag:</p>
+          ${kartenHtml}
+          <p style="font-size:12px; color:#6c757d; margin-top:16px;">Gesendet vom Geschenke-Manager (https://geschenkemanager.pages.dev)</p>
+        </div>`;
+
+      // 5. Über EmailJS absenden
+      try {
+        await emailjs.send(EMAILJS_SERVICE_ID, EMAILJS_TEMPLATE_ID, {
+          to_email: user.email,
+          betreff: `Geschenke-Manager: Geburtstage im ${folgeMonatName}`,
+          inhalt_html: inhaltHtml
+        });
+        localStorage.setItem(monatKey, String(Date.now()));
+        if (manuellKlick) {
+          alert(`Geburtstags-Erinnerung für ${folgeMonatName} wurde erfolgreich an ${user.email} versendet!`);
+        }
+      } catch (err) {
+        console.error("EmailJS-Fehler (FA-09):", err);
+        if (manuellKlick) {
+          alert("Fehler beim Mailversand: " + (err.text || err.message || err));
+        }
+      }
+    }
+
+    // Anzeige & Sperren für beide Mail-Buttons (FA-09 & FA-10) aktualisieren
+    function aktualisiereStatusMailAnzeige(user) {
+      if (!user) return;
+      const empfaengerEl = document.getElementById("statusMailEmpfaenger");
+      if (empfaengerEl) empfaengerEl.textContent = user.email;
+
+      // --- FA-10: Weihnachts-Statusmail (7-Tage-Sperre) ---
+      const versandEl = document.getElementById("statusMailLetzterVersand");
+      const btnEl = document.getElementById("btnStatusMail");
+      const letzterVersand = Number(localStorage.getItem(`weihnachtsmail_letzter_versand_${user.id}`) || 0);
+      const siebenTageMs = 7 * 24 * 60 * 60 * 1000;
+      const restZeitMs = siebenTageMs - (Date.now() - letzterVersand);
+
+      if (versandEl) {
+        versandEl.textContent = letzterVersand
+          ? new Date(letzterVersand).toLocaleString("de-DE")
+          : "Noch nicht versendet";
+      }
+
+      if (btnEl) {
+        if (letzterVersand && restZeitMs > 0) {
+          const restTage = Math.ceil(restZeitMs / (24 * 60 * 60 * 1000));
+          btnEl.disabled = true;
+          btnEl.textContent = `Bereits versendet (wieder möglich in ${restTage} Tag${restTage === 1 ? "" : "en"})`;
+        } else {
+          btnEl.disabled = false;
+          btnEl.textContent = "Weihnachtsmail jetzt senden";
+        }
+      }
+
+      // --- FA-09: Geburtstags-Erinnerung (1x pro Kalendermonat) ---
+      const heute = new Date();
+      const monatKey = `geburtstagsmail_versand_${user.id}_${heute.getFullYear()}_${heute.getMonth() + 1}`;
+      const gebVersandEl = document.getElementById("geburtstagsMailLetzterVersand");
+      const gebBtnEl = document.getElementById("btnGeburtstagsMail");
+      const letzterGebVersand = Number(localStorage.getItem(monatKey) || 0);
+
+      if (gebVersandEl) {
+        gebVersandEl.textContent = letzterGebVersand
+          ? new Date(letzterGebVersand).toLocaleString("de-DE")
+          : "Noch nicht versendet";
+      }
+
+      if (gebBtnEl) {
+        if (letzterGebVersand > 0) {
+          gebBtnEl.disabled = true;
+          gebBtnEl.textContent = "Für diesen Monat bereits versendet";
+        } else {
+          gebBtnEl.disabled = false;
+          gebBtnEl.textContent = "Geburtstagsmail jetzt senden";
+        }
+      }
+    }
+
+    // Manueller Versand FA-10 (respektiert die 7-Tage-Sperre)
+    async function testeWeihnachtsMailManuell() {
+      const { data: { user } } = await db.auth.getUser();
+      if (!user) return;
+
+      const btnEl = document.getElementById("btnStatusMail");
+      if (btnEl) {
+        btnEl.disabled = true;
+        btnEl.textContent = "Wird gesendet...";
+      }
+
+      await pruefeUndSendeWeihnachtsMail(user, true);
+      aktualisiereStatusMailAnzeige(user);
+    }
+
+    // Manueller Versand FA-09 (respektiert die Monatssperre)
+    async function testeGeburtstagsMailManuell() {
+      const { data: { user } } = await db.auth.getUser();
+      if (!user) return;
+
+      const btnEl = document.getElementById("btnGeburtstagsMail");
+      if (btnEl) {
+        btnEl.disabled = true;
+        btnEl.textContent = "Wird geprüft...";
+      }
+
+      await pruefeUndSendeGeburtstagsMail(user, true);
+      aktualisiereStatusMailAnzeige(user);
+    }
+
     // Beim Start der Seite ausführen
     document.addEventListener("DOMContentLoaded", () => {
       pruefeLoginStatus();
-      ladeVorschlaegeJson();
+      if (typeof ladeVorschlaegeJson === "function") ladeVorschlaegeJson();
     });
   </script>
 </body>
