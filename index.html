@@ -65,7 +65,7 @@
           <div class="col-12 text-muted small">Lade Anlässe...</div>
         </div>
       </div>
-      
+
       <!-- Linke Spalte: Personenliste aus Supabase -->
       <div class="col-md-7">
         <div class="card shadow-sm border-0">
@@ -295,6 +295,56 @@
     let geschenkeCache = [];          // Geschenke der aktuell geöffneten Person
     let verschenktGiftId = null;      // Geschenk, das gerade als verschenkt markiert wird
     let verschenktGespeichert = false;
+
+    //Datumshilffunktionen
+
+     // aktuelles Datum ermitteln
+    function heuteLokal() {
+      const d = new Date();
+      return new Date(d.getFullYear(), d.getMonth(), d.getDate());
+    }
+
+    //Funktion die das nächste gespeicherte angegebene Datum ermittelt (auch jährliche Anlässe)
+    // wiederkehrende Events werden falls nicht im aktuellen Jahr aufs nächste Jahr gerollt
+
+     function naechstesAuftreten(datumStr, wiederkehrend) {
+      if (!datumStr) return null;
+      const [j, m, t] = String(datumStr).slice(0, 10).split("-").map(Number);
+      if (!j || !m || !t) return null;
+      const heute = heuteLokal();
+      if (!wiederkehrend) {
+        const d = new Date(j, m - 1, t);
+        return d >= heute ? d : null;
+      }
+      for (let jahr = heute.getFullYear(); jahr <= heute.getFullYear() + 1; jahr++) {
+        let tag = t;
+        // 29.02. in Nicht-Schaltjahren -> 28.02.
+        if (m === 2 && t === 29 && new Date(jahr, 1, 29).getMonth() !== 1) tag = 28;
+        const d = new Date(jahr, m - 1, tag);
+        if (d >= heute) return d;
+      }
+      return null;
+    }
+
+    // Termin eines Anlasses: Geburtstag kommt von der Person, Weihnachten/eigene vom Anlass
+    function anlassTermin(anlass, person) {
+      if (!anlass) return null;
+      const fest = anlass.fest === 1;
+      const name = (anlass.name || "").toLowerCase();
+      if (fest && name === "geburtstag") return naechstesAuftreten(person && person.birthday, true);
+      if (fest) return naechstesAuftreten(anlass.datum || (name === "weihnachten" ? "2000-12-24" : null), true);
+      return naechstesAuftreten(anlass.datum, anlass.wiederkehrend === 1);
+    }
+
+    function tageBis(datum) {
+      return Math.round((datum - heuteLokal()) / 86400000);
+    }
+    function tageText(n) {
+      return n === 0 ? "heute" : n === 1 ? "morgen" : `in ${n} Tagen`;
+    }
+    function vergleiche(a, b) {
+      return a < b ? -1 : a > b ? 1 : 0;
+    }
 
     // Ansichtwechsel-Funktion: Zeigt die gewünschte Ansicht und verbirgt die anderen
     const ansichten = ["authView", "appView", "personView"];
