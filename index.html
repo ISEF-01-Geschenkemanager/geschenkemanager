@@ -1066,7 +1066,7 @@
 
       document.getElementById("verschenktTitel").textContent = gift.title;
       document.getElementById("verschenktAnlass").innerHTML =
-        `<option value="">Bitte Anlass wählen...</option>` +
+        `<option value="">Kein Anlass zugeordnet</option>` +
         anlaesse.map(a =>
           `<option value="${a.id}" ${a.id === gift.occasion_id ? "selected" : ""}>${esc(a.name)}</option>`
         ).join("");
@@ -1081,9 +1081,10 @@
     // Speichern: Status, Anlass und Datum setzen (Link und Notiz bleiben unberührt)
     document.getElementById("verschenktForm").addEventListener("submit", async (event) => {
       event.preventDefault();
-      const occasion_id = Number(document.getElementById("verschenktAnlass").value);
+      const anlassWert = document.getElementById("verschenktAnlass").value;
+      const occasion_id = anlassWert ? Number(anlassWert) : null;   // null = ohne Anlass
       const gift_date = document.getElementById("verschenktDatum").value;
-      if (!occasion_id || !gift_date) return;
+      if (!gift_date) return;
 
       const { error } = await db
         .from('gifts')
