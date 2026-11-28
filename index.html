@@ -304,8 +304,8 @@
           <div class="modal-body">
             <p id="verschenktTitel" class="fw-bold mb-3 text-break"></p>
             <div class="mb-3">
-              <label class="form-label small fw-bold">Anlass *</label>
-              <select id="verschenktAnlass" class="form-select" required></select>
+              <label class="form-label small fw-bold">Anlass (optional)</label>
+              <select id="verschenktAnlass" class="form-select"></select>
             </div>
             <div class="mb-3">
               <label class="form-label small fw-bold">Datum *</label>
@@ -1365,7 +1365,7 @@
       const { data: { user } } = await db.auth.getUser();
       if (!user) return;
 
-      // Wie viele Geschenke hängen an diesem Anlass? (nur für die Rückfrage)
+      // Wie viele Geschenke hängen an diesem Anlass
       const { count } = await db
         .from('gifts')
         .select('id', { count: 'exact', head: true })
