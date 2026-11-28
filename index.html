@@ -835,26 +835,43 @@
       new bootstrap.Modal(document.getElementById('giftCreateModal')).show();
     }
 
-    // 14. Geschenkidee in Supabase speichern
+    // 14. Geschenkidee (oder direkt verschenktes Geschenk) in Supabase speichern
     async function speichereGlobalesGeschenk(event) {
       event.preventDefault();
+      await speichereGeschenkAusModal(false);
+    }
 
+    // Button "Als verschenkt speichern" (kein Submit-Button, daher Pflichtfelder selbst prüfen)
+    async function speichereAlsVerschenkt() {
+      const form = document.getElementById("globalGiftForm");
+      if (!form.reportValidity()) return;
+      await speichereGeschenkAusModal(true);
+    }
+
+    async function speichereGeschenkAusModal(alsVerschenkt) {
       const person_id = Number(document.getElementById("modalGiftPerson").value);
       const title = document.getElementById("modalGiftTitle").value.trim();
       const category = document.getElementById("modalGiftCategory").value;
       const occasion_id = document.getElementById("modalGiftOccasion").value || null;
       const link = document.getElementById("modalGiftLink").value.trim() || null;
 
-      const { error } = await db
-        .from('gifts')
-        .insert([{
-          person_id: person_id,
-          title: title,
-          note: "Kategorie: " + category,
-          occasion_id: occasion_id ? Number(occasion_id) : null,
-          link: link,
-          status: 'idee'
-        }]);
+      const eintrag = {
+        person_id: person_id,
+        title: title,
+        note: "Kategorie: " + category,
+        occasion_id: occasion_id ? Number(occasion_id) : null,
+        link: link,
+        status: 'idee'
+      };
+
+      if (alsVerschenkt) {
+        const heute = new Date(Date.now() - new Date().getTimezoneOffset() * 60000)
+          .toISOString().split("T")[0];
+        eintrag.status = 'geschenkt';
+        eintrag.gift_date = document.getElementById("modalGiftDatum").value || heute;
+      }
+
+      const { error } = await db.from('gifts').insert([eintrag]);
 
       if (error) {
         alert("Fehler beim Speichern: " + error.message);
@@ -866,7 +883,6 @@
         }
       }
     }
-
     // 15. Geschenkideen & verschenkte Geschenke in der Einzelansicht (personView) anzeigen
     const STATUS_LABEL = {
       idee:    { text: "Idee",    klasse: "bg-secondary" },
