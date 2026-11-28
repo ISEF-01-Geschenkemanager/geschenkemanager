@@ -281,10 +281,16 @@
               <label class="form-label small fw-bold">Link (optional)</label>
               <input type="url" id="modalGiftLink" class="form-control" placeholder="https://...">
             </div>
+            <!-- Datum um direkt als verschenkt zu speichern-->
+            <div id="modalGiftDatumBox" class="mb-3 d-none">
+              <label class="form-label small fw-bold">Verschenkt am (nur bei „Als verschenkt speichern“)</label>
+              <input type="date" id="modalGiftDatum" class="form-control">
+            </div>
 
           </div>
           <div class="modal-footer">
             <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Abbrechen</button>
+            <button type="button" id="btnGiftAlsVerschenkt" class="btn btn-success btn-sm d-none" onclick="speichereAlsVerschenkt()">Als verschenkt speichern</button>
             <button type="submit" class="btn btn-primary btn-sm">Geschenkidee speichern</button>
           </div>
         </form>
@@ -818,6 +824,13 @@
       if (zielPerson) {
         personSelect.value = zielPerson;
       }
+      
+      const inPersonenansicht = !!aktuellePersonId;
+      document.getElementById("btnGiftAlsVerschenkt").classList.toggle("d-none", !inPersonenansicht);
+      document.getElementById("modalGiftDatumBox").classList.toggle("d-none", !inPersonenansicht);
+      document.getElementById("modalGiftDatum").value =
+        new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().split("T")[0];
+
 
       new bootstrap.Modal(document.getElementById('giftCreateModal')).show();
     }
