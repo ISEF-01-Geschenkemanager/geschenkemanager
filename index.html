@@ -286,8 +286,10 @@
             </div>
             <!-- Datum um direkt als verschenkt zu speichern-->
             <div id="modalGiftDatumBox" class="mb-3 d-none">
-              <label class="form-label small fw-bold">Verschenkt am (nur bei „Als verschenkt speichern“)</label>
+              <label class="form-label small fw-bold">Verschenkt am (optional, nur bei „Als verschenkt speichern“)</label>
               <input type="date" id="modalGiftDatum" class="form-control">
+              <button type="button" class="btn btn-link btn-sm p-0 mt-1"
+                      onclick="document.getElementById('modalGiftDatum').value = ''">Datum entfernen</button>
             </div>
 
           </div>
@@ -867,11 +869,9 @@
         status: 'idee'
       };
 
-      if (alsVerschenkt) {
-        const heute = new Date(Date.now() - new Date().getTimezoneOffset() * 60000)
-          .toISOString().split("T")[0];
+       if (alsVerschenkt) {
         eintrag.status = 'geschenkt';
-        eintrag.gift_date = document.getElementById("modalGiftDatum").value || heute;
+        eintrag.gift_date = document.getElementById("modalGiftDatum").value || null;
       }
 
       const { error } = await db.from('gifts').insert([eintrag]);
