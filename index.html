@@ -12,6 +12,22 @@
       overflow-x: hidden;
       max-width: 100%;
     }
+    .titel-klapp {
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;   /* Anzahl der sichtbaren Zeilen */
+      line-clamp: 2;
+      overflow: hidden;
+      overflow-wrap: anywhere;
+      font-weight: 700;
+      margin-bottom: .25rem;
+    }
+    .titel-klapp.offen {
+      display: block;
+      -webkit-line-clamp: unset;
+      line-clamp: unset;
+      overflow: visible;
+    }
   </style>
 </head>
 <body class="bg-light">
@@ -225,6 +241,17 @@
         </div>
       </div>
     </div>
+
+    <!-- Ansicht der geteilten Geschenkideen per Link-->
+    <div id="shareView" class=""d-none">
+      <div class="row justify-content-center">
+        <div class="col-lg-8">
+          <h4 class="fw-bold mb-1">Geteilte Geschenkideen</h4>
+          <p id="shareInfo" class="text-muted small mb-3"></p>
+          <div id="shareInhalt"></div>
+        </div>
+      </div>
+    </div>  
   </main>
 
   <!-- POPUP-FENSTER: Geschenkidee anlegen (für Header-Button UND Einzelansicht) -->
@@ -249,7 +276,8 @@
             <!-- Pflichtfeld 2: Bezeichnung (Text) -->
             <div class="mb-3">
               <label class="form-label small fw-bold">Bezeichnung (Geschenkidee) *</label>
-              <input type="text" id="modalGiftTitle" class="form-control" placeholder="z. B. Bluetooth-Kopfhörer" required>
+              <input type="text" id="modalGiftTitle" class="form-control" placeholder="z. B. Bluetooth-Kopfhörer" maxlength="100" required>
+              <div class="form-text text-end"><span id="modalGiftTitleZaehler">0</span>/100 Zeichen</div>
             </div>
 
             <!-- Pflichtfeld 3: Geschenk-Kategorie -->
@@ -328,6 +356,54 @@
             <button type="submit" class="btn btn-success btn-sm">Als verschenkt speichern</button>
           </div>
         </form>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- Anzeige Ideen teilen -->
+  <div class="modal fade" id="shareModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-scrollable">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title fw-bold">Geschenkideen teilen</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <p class="small text-muted">
+            Wer den Link kennt, kann die Geschenkideen der gewählten Personen ansehen (nur lesen:
+            Titel, Link, Bild, Anlass). Gib den Link nur an Personen weiter, denen du vertraust.
+          </p>
+
+          <h6>1. Personen auswählen</h6>
+          <div id="shareAuswahl" class="mb-3"></div>
+
+          <div class="mb-3">
+            <label class="form-label small fw-bold">Gültigkeit</label>
+            <select id="shareGueltigkeit" class="form-select">
+              <option value="7">7 Tage</option>
+              <option value="30" selected>30 Tage</option>
+              <option value="90">90 Tage</option>
+            </select>
+          </div>
+
+          <button type="button" class="btn btn-primary w-100 mb-3" onclick="erstelleShareLink()">Link erstellen</button>
+
+          <div id="shareNeuerLinkBox" class="d-none mb-3">
+            <label class="form-label small fw-bold">Dein neuer Link</label>
+            <div class="input-group">
+              <input type="text" id="shareNeuerLink" class="form-control" readonly>
+              <button type="button" class="btn btn-outline-primary" onclick="kopiereShareLink(document.getElementById('shareNeuerLink').value, this)">Kopieren</button>
+            </div>
+          </div>
+
+          <hr>
+          <h6>Aktive Freigaben</h6>
+          <ul id="shareListe" class="list-group list-group-flush"></ul>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Schließen</button>
+        </div>
       </div>
     </div>
   </div>
@@ -444,7 +520,7 @@
     }
 
     // Ansichtwechsel-Funktion: Zeigt die gewünschte Ansicht und verbirgt die anderen
-    const ansichten = ["authView", "appView", "personView"];
+    const ansichten = ["authView", "appView", "personView", "shareView"];
 
     function zeigeAnsicht(name) {
       ansichten.forEach(id => {
@@ -785,8 +861,9 @@
     }
 
     // 12. Angeklickten Vorschlag direkt in das Bezeichnungs-Feld übernehmen
-    function uebernehmeVorschlag(titel) {
-      document.getElementById("modalGiftTitle").value = titel;
+   function uebernehmeVorschlag(titel) {
+      document.getElementById("modalGiftTitle").value = titel.slice(0, 100);
+      aktualisiereTitelZaehler();
     }
 
     // 13. Modal "Geschenk anlegen" öffnen (funktioniert vom Header UND aus der Einzelansicht!)
@@ -964,7 +1041,7 @@
               <li class="list-group-item">
                 <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-start gap-2">
                   <div class="text-break">
-                    <strong>${esc(g.title)}</strong>
+                    ${titelHtml(g.title)}
                     <span class="badge ${s.klasse} ms-1">${s.text}</span>
                     ${anlassBadge}
                     ${g.link ? `<a href="${esc(g.link)}" target="_blank" rel="noopener" class="ms-2 small">Link</a>` : ""}
@@ -987,7 +1064,7 @@
             <li class="list-group-item">
               <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-start gap-2">
                 <div class="text-break">
-                  <strong>${esc(g.title)}</strong>
+                  ${titelHtml(g.title)}
                   ${g.occasions ? `<span class="badge bg-light text-dark border ms-1">${esc(g.occasions.name)}</span>` : ""}
                   ${g.gift_date ? `<small class="text-muted ms-1">(am ${new Date(g.gift_date).toLocaleDateString("de-DE")})</small>` : ""}
                   ${g.link ? `<a href="${esc(g.link)}" target="_blank" rel="noopener" class="ms-2 small">Link</a>` : ""}
@@ -1000,6 +1077,8 @@
               </div>
             </li>
           `).join("");
+      initTitelKlapp(ideenListe);
+      initTitelKlapp(verschenktListe);
     }
 
     // Status einer Geschenkidee ändern (idee / geplant / besorgt). "geschenkt" läuft über das Modal.
@@ -1240,7 +1319,223 @@
       rendereGeschenkeListen();
     });
 
-    // ===== ENDE NEU: Nächste Anlässe (Top 3) + Sortier-Listener =====
+    // ===== Nächste Anlässe (Top 3) + Sortier-Listener =====
+
+    // ===== Teilen Per Link =====
+
+    // Token aus der URL (?share=...). Ist er gesetzt, startet die App in der Nur-Lesen-Ansicht.
+    const shareToken = new URLSearchParams(window.location.search).get("share");
+
+    // Nur http(s)-Adressen zulassen (verhindert "javascript:"-Links in der öffentlichen Ansicht)
+    function sichereUrl(url) {
+      return /^https?:\/\//i.test(String(url || "")) ? url : "";
+    }
+
+    // ---------- Nur-Lesen-Ansicht (ohne Login) ----------
+    async function zeigeShareAnsicht(token) {
+      zeigeAnsicht("shareView");
+      const info = document.getElementById("shareInfo");
+      const inhalt = document.getElementById("shareInhalt");
+      inhalt.innerHTML = `<p class="text-muted">Lade Geschenkideen...</p>`;
+
+      const { data, error } = await db.rpc("get_shared_gifts", { p_token: token });
+
+      if (error) {
+        info.textContent = "";
+        inhalt.innerHTML = `<div class="alert alert-danger">Die Freigabe konnte nicht geladen werden.</div>`;
+        return;
+      }
+      if (!data) {
+        info.textContent = "";
+        inhalt.innerHTML = `<div class="alert alert-warning">Dieser Link ist ungültig, abgelaufen oder wurde widerrufen.</div>`;
+        return;
+      }
+
+      info.textContent = "Nur Ansicht · gültig bis " + new Date(data.expires_at).toLocaleDateString("de-DE");
+
+      const personen = data.persons || [];
+      if (personen.length === 0) {
+        inhalt.innerHTML = `<div class="alert alert-info">In dieser Freigabe sind keine Personen mehr enthalten.</div>`;
+        return;
+      }
+
+      inhalt.innerHTML = personen.map(p => `
+        <div class="card shadow-sm border-0 mb-3">
+          <div class="card-header bg-white fw-bold text-break">${esc(p.name)}</div>
+          <ul class="list-group list-group-flush">
+            ${(p.gifts || []).length === 0
+              ? `<li class="list-group-item text-muted">Keine Geschenkideen vorhanden.</li>`
+              : p.gifts.map(g => {
+                  const link = sichereUrl(g.link);
+                  const bild = sichereUrl(g.image_url);   // nur vorhanden, wenn die Funktion image_url liefert
+                  return `
+                    <li class="list-group-item">
+                      <div class="d-flex flex-column flex-sm-row gap-3">
+                        ${bild ? `<img src="${esc(bild)}" alt="" class="rounded" loading="lazy"
+                                       style="width:120px; height:120px; object-fit:cover;">` : ""}
+                        <div class="text-break">
+                          ${titelHtml(g.title)}
+                          ${g.occasion ? `<span class="badge bg-light text-dark border ms-1">${esc(g.occasion)}</span>` : ""}
+                          ${link ? `<div><a href="${esc(link)}" target="_blank" rel="noopener noreferrer" class="small">Link zur Idee</a></div>` : ""}
+                        </div>
+                      </div>
+                    </li>`;
+                }).join("")}
+            initTitelKlapp(inhalt);    
+          </ul>
+        </div>
+      `).join("");
+    }
+
+    // ---------- Freigaben verwalten (eingeloggt) ----------
+    function baueShareUrl(token) {
+      return `${window.location.origin}${window.location.pathname}?share=${token}`;
+    }
+
+    async function kopiereShareLink(text, btn) {
+      try {
+        await navigator.clipboard.writeText(text);
+        if (btn) {
+          const alt = btn.textContent;
+          btn.textContent = "Kopiert ✓";
+          setTimeout(() => { btn.textContent = alt; }, 1500);
+        }
+      } catch (e) {
+        prompt("Link zum Kopieren:", text);   // Fallback, falls die Zwischenablage gesperrt ist
+      }
+    }
+
+    function oeffneShareModal() {
+      const box = document.getElementById("shareAuswahl");
+      box.innerHTML = personenCache.length === 0
+        ? `<p class="text-muted small">Lege zuerst Personen an.</p>`
+        : personenCache.map(p => `
+            <div class="form-check">
+              <input class="form-check-input" type="checkbox" value="${p.id}" id="shareP${p.id}" data-share-person>
+              <label class="form-check-label text-break" for="shareP${p.id}">${esc(p.name)}</label>
+            </div>`).join("");
+
+      document.getElementById("shareNeuerLinkBox").classList.add("d-none");
+      ladeShares();
+      bootstrap.Modal.getOrCreateInstance(document.getElementById("shareModal")).show();
+    }
+
+    async function erstelleShareLink() {
+      const ids = [...document.querySelectorAll("#shareAuswahl input[data-share-person]:checked")]
+        .map(c => Number(c.value));
+      if (ids.length === 0) return alert("Bitte mindestens eine Person auswählen.");
+
+      const { data: { user } } = await db.auth.getUser();
+      if (!user) return alert("Bitte zuerst einloggen!");
+
+      const tage = Number(document.getElementById("shareGueltigkeit").value);
+      const expires_at = new Date(Date.now() + tage * 24 * 60 * 60 * 1000).toISOString();
+
+      // Der Token wird von der Datenbank erzeugt (zufällig, nicht erratbar)
+      const { data, error } = await db
+        .from('shares')
+        .insert([{ user_id: user.id, person_ids: ids, expires_at }])
+        .select('token')
+        .single();
+
+      if (error) return alert("Fehler beim Erstellen des Links: " + error.message);
+
+      document.getElementById("shareNeuerLink").value = baueShareUrl(data.token);
+      document.getElementById("shareNeuerLinkBox").classList.remove("d-none");
+      ladeShares();
+    }
+
+    async function ladeShares() {
+      const liste = document.getElementById("shareListe");
+      const { data: { user } } = await db.auth.getUser();
+      if (!user) return;
+
+      const { data, error } = await db
+        .from('shares')
+        .select('id, token, person_ids, expires_at')
+        .eq('user_id', user.id)
+        .order('created_at', { ascending: false });
+
+      if (error) {
+        liste.innerHTML = `<li class="list-group-item px-0 text-danger small">Freigaben konnten nicht geladen werden: ${esc(error.message)}</li>`;
+        return;
+      }
+      if (!data || data.length === 0) {
+        liste.innerHTML = `<li class="list-group-item px-0 text-muted small">Noch keine Freigaben erstellt.</li>`;
+        return;
+      }
+
+      liste.innerHTML = data.map(s => {
+        const namen = (s.person_ids || [])
+          .map(id => (personenCache.find(p => p.id === id) || {}).name)
+          .filter(Boolean);
+        const abgelaufen = new Date(s.expires_at) <= new Date();
+        const datum = new Date(s.expires_at).toLocaleDateString("de-DE");
+        return `
+          <li class="list-group-item px-0">
+            <div class="fw-bold text-break">${esc(namen.join(", ") || "(Personen nicht mehr vorhanden)")}</div>
+            <div class="small ${abgelaufen ? "text-danger" : "text-muted"}">
+              ${abgelaufen ? "Abgelaufen am " : "Gültig bis "}${datum}
+            </div>
+            <div class="d-flex flex-wrap gap-1 mt-1">
+              ${abgelaufen ? "" : `<button type="button" class="btn btn-sm btn-outline-primary" data-share-kopieren="${esc(s.token)}">Link kopieren</button>`}
+              <button type="button" class="btn btn-sm btn-outline-danger" data-share-widerrufen="${s.id}">Widerrufen</button>
+            </div>
+          </li>`;
+      }).join("");
+    }
+
+    // Kopieren / Widerrufen (Event Delegation)
+    document.getElementById("shareListe").addEventListener("click", async (event) => {
+      const kopieren = event.target.closest("button[data-share-kopieren]");
+      if (kopieren) {
+        return kopiereShareLink(baueShareUrl(kopieren.dataset.shareKopieren), kopieren);
+      }
+
+      const widerrufen = event.target.closest("button[data-share-widerrufen]");
+      if (widerrufen) {
+        if (!confirm("Freigabe widerrufen? Der Link funktioniert danach nicht mehr.")) return;
+        const { error } = await db.from('shares').delete().eq('id', Number(widerrufen.dataset.shareWiderrufen));
+        if (error) return alert("Fehler beim Widerrufen: " + error.message);
+        ladeShares();
+      }
+    });
+
+    // Zähler im Titelfeld des Anlegen-Popups
+    function aktualisiereTitelZaehler() {
+      const feld = document.getElementById("modalGiftTitle");
+      document.getElementById("modalGiftTitleZaehler").textContent = feld.value.length;
+    }
+    document.getElementById("modalGiftTitle").addEventListener("input", aktualisiereTitelZaehler);
+    // Beim Öffnen des Popups (nach dem Zurücksetzen des Formulars) den Zähler neu setzen
+    document.getElementById("giftCreateModal").addEventListener("show.bs.modal", aktualisiereTitelZaehler);
+
+    // HTML für einen einklappbaren Titel (zeigt max. 2 Zeilen)
+    function titelHtml(titel) {
+      return `<div class="titel-klapp">${esc(titel)}</div>`;
+    }
+
+    // Nach dem Zeichnen: nur bei tatsächlich abgeschnittenen Titeln "mehr anzeigen" einfügen
+    function initTitelKlapp(container) {
+      container.querySelectorAll(".titel-klapp").forEach(el => {
+        if (el.scrollHeight <= el.clientHeight + 1) return;   // passt komplett in 2 Zeilen
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "btn btn-link btn-sm p-0 mb-1 d-block";
+        btn.dataset.titelToggle = "1";
+        btn.textContent = "mehr anzeigen";
+        el.insertAdjacentElement("afterend", btn);
+      });
+    }
+
+    // Auf-/Zuklappen (Event Delegation)
+    document.addEventListener("click", (event) => {
+      const btn = event.target.closest("button[data-titel-toggle]");
+      if (!btn) return;
+      const titel = btn.previousElementSibling;
+      const offen = titel.classList.toggle("offen");
+      btn.textContent = offen ? "weniger anzeigen" : "mehr anzeigen";
+    });
 
     // Geschenk / Idee löschen
     async function loescheGeschenk(giftId) {
@@ -1744,7 +2039,12 @@
     }
 
     // Beim Start der Seite ausführen
-    document.addEventListener("DOMContentLoaded", () => {
+     document.addEventListener("DOMContentLoaded", () => {
+      // Link mit ?share=TOKEN: nur die Nur-Lesen-Ansicht zeigen, kein Login, keine Mails
+      if (shareToken) {
+        zeigeShareAnsicht(shareToken);
+        return;
+      }
       pruefeLoginStatus();
       if (typeof ladeVorschlaegeJson === "function") ladeVorschlaegeJson();
     });
