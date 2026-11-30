@@ -72,7 +72,10 @@
         <div class="card shadow-sm border-0">
           <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
             <h5 class="mb-0 fw-bold">Gespeicherte Personen</h5>
-            <button class="btn btn-sm btn-outline-primary" onclick="ladePersonen()">Aktualisieren</button>
+            <div class="d-flex gap-1">
+              <button class="btn btn-sm btn-primary" onclick="oeffneShareModal()">Teile Geschenkideen</button>
+              <button class="btn btn-sm btn-outline-primary" onclick="ladePersonen()">Aktualisieren</button>
+            </div>
           </div>
           <ul class="list-group list-group-flush" id="personenListe">
             <li class="list-group-item text-muted">Lade Daten...</li>
@@ -281,10 +284,18 @@
               <label class="form-label small fw-bold">Link (optional)</label>
               <input type="url" id="modalGiftLink" class="form-control" placeholder="https://...">
             </div>
+            <!-- Datum um direkt als verschenkt zu speichern-->
+            <div id="modalGiftDatumBox" class="mb-3 d-none">
+              <label class="form-label small fw-bold">Verschenkt am (optional, nur bei „Als verschenkt speichern“)</label>
+              <input type="date" id="modalGiftDatum" class="form-control">
+              <button type="button" class="btn btn-link btn-sm p-0 mt-1"
+                      onclick="document.getElementById('modalGiftDatum').value = ''">Datum entfernen</button>
+            </div>
 
           </div>
           <div class="modal-footer">
             <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Abbrechen</button>
+            <button type="button" id="btnGiftAlsVerschenkt" class="btn btn-success btn-sm d-none" onclick="speichereAlsVerschenkt()">Als verschenkt speichern</button>
             <button type="submit" class="btn btn-primary btn-sm">Geschenkidee speichern</button>
           </div>
         </form>
@@ -304,12 +315,14 @@
           <div class="modal-body">
             <p id="verschenktTitel" class="fw-bold mb-3 text-break"></p>
             <div class="mb-3">
-              <label class="form-label small fw-bold">Anlass *</label>
-              <select id="verschenktAnlass" class="form-select" required></select>
+              <label class="form-label small fw-bold">Anlass (optional)</label>
+              <select id="verschenktAnlass" class="form-select"></select>
             </div>
             <div class="mb-3">
-              <label class="form-label small fw-bold">Datum *</label>
-              <input type="date" id="verschenktDatum" class="form-control" required>
+              <label class="form-label small fw-bold">Datum (optional)</label>
+              <input type="date" id="verschenktDatum" class="form-control">
+              <button type="button" class="btn btn-link btn-sm p-0 mt-1"
+                onclick="document.getElementById('verschenktDatum').value = ''">Datum entfernen</button>
             </div>
           </div>
           <div class="modal-footer">
@@ -818,30 +831,52 @@
       if (zielPerson) {
         personSelect.value = zielPerson;
       }
+      
+      const inPersonenansicht = !!aktuellePersonId;
+      document.getElementById("btnGiftAlsVerschenkt").classList.toggle("d-none", !inPersonenansicht);
+      document.getElementById("modalGiftDatumBox").classList.toggle("d-none", !inPersonenansicht);
+      document.getElementById("modalGiftDatum").value =
+        new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().split("T")[0];
+
 
       new bootstrap.Modal(document.getElementById('giftCreateModal')).show();
     }
 
-    // 14. Geschenkidee in Supabase speichern
+    // 14. Geschenkidee (oder direkt verschenktes Geschenk) in Supabase speichern
     async function speichereGlobalesGeschenk(event) {
       event.preventDefault();
+      await speichereGeschenkAusModal(false);
+    }
 
+    // Button "Als verschenkt speichern" (kein Submit-Button, daher Pflichtfelder selbst prüfen)
+    async function speichereAlsVerschenkt() {
+      const form = document.getElementById("globalGiftForm");
+      if (!form.reportValidity()) return;
+      await speichereGeschenkAusModal(true);
+    }
+
+    async function speichereGeschenkAusModal(alsVerschenkt) {
       const person_id = Number(document.getElementById("modalGiftPerson").value);
       const title = document.getElementById("modalGiftTitle").value.trim();
       const category = document.getElementById("modalGiftCategory").value;
       const occasion_id = document.getElementById("modalGiftOccasion").value || null;
       const link = document.getElementById("modalGiftLink").value.trim() || null;
 
-      const { error } = await db
-        .from('gifts')
-        .insert([{
-          person_id: person_id,
-          title: title,
-          note: "Kategorie: " + category,
-          occasion_id: occasion_id ? Number(occasion_id) : null,
-          link: link,
-          status: 'idee'
-        }]);
+      const eintrag = {
+        person_id: person_id,
+        title: title,
+        note: "Kategorie: " + category,
+        occasion_id: occasion_id ? Number(occasion_id) : null,
+        link: link,
+        status: 'idee'
+      };
+
+       if (alsVerschenkt) {
+        eintrag.status = 'geschenkt';
+        eintrag.gift_date = document.getElementById("modalGiftDatum").value || null;
+      }
+
+      const { error } = await db.from('gifts').insert([eintrag]);
 
       if (error) {
         alert("Fehler beim Speichern: " + error.message);
@@ -853,7 +888,6 @@
         }
       }
     }
-
     // 15. Geschenkideen & verschenkte Geschenke in der Einzelansicht (personView) anzeigen
     const STATUS_LABEL = {
       idee:    { text: "Idee",    klasse: "bg-secondary" },
@@ -1066,7 +1100,7 @@
 
       document.getElementById("verschenktTitel").textContent = gift.title;
       document.getElementById("verschenktAnlass").innerHTML =
-        `<option value="">Bitte Anlass wählen...</option>` +
+        `<option value="">Kein Anlass zugeordnet</option>` +
         anlaesse.map(a =>
           `<option value="${a.id}" ${a.id === gift.occasion_id ? "selected" : ""}>${esc(a.name)}</option>`
         ).join("");
@@ -1081,9 +1115,9 @@
     // Speichern: Status, Anlass und Datum setzen (Link und Notiz bleiben unberührt)
     document.getElementById("verschenktForm").addEventListener("submit", async (event) => {
       event.preventDefault();
-      const occasion_id = Number(document.getElementById("verschenktAnlass").value);
-      const gift_date = document.getElementById("verschenktDatum").value;
-      if (!occasion_id || !gift_date) return;
+      const anlassWert = document.getElementById("verschenktAnlass").value;
+      const occasion_id = anlassWert ? Number(anlassWert) : null;   // null = ohne Anlass
+      const gift_date = document.getElementById("verschenktDatum").value || null;   // leer = kein Datum (optional)
 
       const { error } = await db
         .from('gifts')
@@ -1365,7 +1399,7 @@
       const { data: { user } } = await db.auth.getUser();
       if (!user) return;
 
-      // Wie viele Geschenke hängen an diesem Anlass? (nur für die Rückfrage)
+      // Wie viele Geschenke hängen an diesem Anlass
       const { count } = await db
         .from('gifts')
         .select('id', { count: 'exact', head: true })
