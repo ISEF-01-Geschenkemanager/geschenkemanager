@@ -12,6 +12,22 @@
       overflow-x: hidden;
       max-width: 100%;
     }
+    .titel-klapp {
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;   /* Anzahl der sichtbaren Zeilen */
+      line-clamp: 2;
+      overflow: hidden;
+      overflow-wrap: anywhere;
+      font-weight: 700;
+      margin-bottom: .25rem;
+    }
+    .titel-klapp.offen {
+      display: block;
+      -webkit-line-clamp: unset;
+      line-clamp: unset;
+      overflow: visible;
+    }
   </style>
 </head>
 <body class="bg-light">
@@ -30,7 +46,7 @@
   </nav>
 
   <main class="container">
-    
+
     <!-- ANSICHT 1: Login & Registrierung (wird gezeigt, wenn NICHT eingeloggt) -->
     <div id="authView" class="row justify-content-center mt-5">
       <div class="col-md-5">
@@ -57,13 +73,25 @@
     </div>
 
     <!-- ANSICHT 2: Der eigentliche Geschenke-Manager (wird gezeigt, wenn EINGELOGGT) -->
-    <div id="appView" class="row g-4 d-none"> 
+    <div id="appView" class="row g-4 d-none">
+
+      <!--  Nächste 3 Anlässe -->
+      <div class="col-12">
+        <h5 class="fw-bold mb-3">Nächste Anlässe</h5>
+        <div id="naechsteAnlaesse" class="row g-3">
+          <div class="col-12 text-muted small">Lade Anlässe...</div>
+        </div>
+      </div>
+
       <!-- Linke Spalte: Personenliste aus Supabase -->
       <div class="col-md-7">
         <div class="card shadow-sm border-0">
           <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
             <h5 class="mb-0 fw-bold">Gespeicherte Personen</h5>
-            <button class="btn btn-sm btn-outline-primary" onclick="ladePersonen()">Aktualisieren</button>
+            <div class="d-flex gap-1">
+              <button class="btn btn-sm btn-primary" onclick="oeffneShareModal()">Teile Geschenkideen</button>
+              <button class="btn btn-sm btn-outline-primary" onclick="ladePersonen()">Aktualisieren</button>
+            </div>
           </div>
           <ul class="list-group list-group-flush" id="personenListe">
             <li class="list-group-item text-muted">Lade Daten...</li>
@@ -91,19 +119,19 @@
                 <label class="form-label small fw-bold">Notizen / Vorlieben</label>
                 <textarea id="notesInput" class="form-control" rows="2" placeholder="z. B. Hobbys, Sport...."></textarea>
               </div>
-              <button type="submit" class="btn btn-primary w-100">In Datenbank speichern</button>
+              <button type="submit" class="btn btn-primary w-100">Speichern</button>
             </form>
           </div>
         </div>
 
-   <!-- Info-Karte für FA-09 & FA-10 Statusmails -->
+        <!-- Info-Karte für FA-09 & FA-10 Statusmails -->
         <div class="card shadow-sm border-0 mt-4">
           <div class="card-header bg-white py-3">
             <h6 class="mb-0 fw-bold">Automatische E-Mail-Benachrichtigungen</h6>
           </div>
           <div class="card-body small text-muted">
             <p class="mb-2"><strong>Empfänger:</strong> <span id="statusMailEmpfaenger">-</span></p>
-            
+
             <hr class="my-2">
             <p class="mb-1 fw-bold text-dark">Geburtstags-Erinnerungsmail</p>
             <p class="mb-1"><strong>Zyklus:</strong> 1x monatlich (für Folgemonat)</p>
@@ -119,7 +147,7 @@
             <button type="button" id="btnStatusMail" class="btn btn-sm btn-outline-primary w-100" onclick="testeWeihnachtsMailManuell()">
               Weihnachtsmail jetzt senden
             </button>
-        </div>
+          </div>
         </div>
       </div>
     </div>
@@ -132,7 +160,7 @@
           <button id="btnBack" class="btn btn-outline-secondary">Zurück zur Liste</button>
           <button class="btn btn-primary" onclick="oeffneGeschenkModal(aktuellePersonId)">Geschenkidee für diese Person</button>
         </div>
-        
+
         <div class="card shadow-sm border-0">
           <div class="card-body">
             <h2 id="personName" class="card-title mb-3"></h2>
@@ -146,8 +174,8 @@
                 <p id="personNotes" class="mb-0"></p>
               </div>
             </div>
-          </div>  
-        </div>  
+          </div>
+        </div>
       </div>
 
       <!-- Linke Spalte Anlässe abwählbar, Neuen Anlass hinzufügen, vorhandenen Anlass hinzufügen -->
@@ -155,7 +183,7 @@
         <div class="card shadow-sm border-0">
           <div class="card-header bg-white fw-bold">Anlässe</div>
           <ul id="anlassListe" class="list-group list-group-flush"></ul>
- 
+
           <div class="card-body border-top">
             <h6>Vorhandenen Anlass hinzufügen</h6>
             <div class="input-group mb-3">
@@ -171,32 +199,59 @@
             </div>
             <button id="btnAnlassNeu" class="btn btn-primary w-100" type="button">Erstellen und zuordnen</button>
           </div>
- 
+
           <!-- Eigene Anlässe löschen -->
           <div class="card-body border-top">
             <h6>Eigene Anlässe löschen</h6>
             <p class="small text-muted mb-2">Entfernt den Anlass bei allen Personen. Geburtstag und Weihnachten können nicht gelöscht werden.</p>
             <ul id="eigeneAnlaesseListe" class="list-group list-group-flush"></ul>
           </div>
- 
+
         </div>
       </div>
-        
+
       <!-- Rechte Spalte, Ideen und Geschenke -->
       <div class="col-md-8">
         <div class="card shadow-sm border-0 mb-4">
-          <div class="card-header bg-white fw-bold d-flex justify-content-between align-items-center">
-            <span>Geschenkideen</span>
-            <button class="btn btn-sm btn-outline-primary" onclick="oeffneGeschenkModal(aktuellePersonId)">+ Neue Idee</button>
+          <!-- Header mit Sortierauswahl -->
+          <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <span class="fw-bold">Geschenkideen</span>
+            <div class="d-flex align-items-center gap-2">
+              <select id="sortIdeenAuswahl" class="form-select form-select-sm w-auto" aria-label="Sortierung der Geschenkideen">
+                <option value="termin">Sortiert: Nächster Termin</option>
+                <option value="status">Sortiert: Status</option>
+                <option value="neu">Sortiert: Zuletzt angelegt</option>
+                <option value="az">Sortiert: A–Z</option>
+              </select>
+              <button class="btn btn-sm btn-outline-primary text-nowrap" onclick="oeffneGeschenkModal(aktuellePersonId)">+ Neue Idee</button>
+            </div>
           </div>
           <ul id="geschenkideenListe" class="list-group list-group-flush"></ul>
         </div>
         <div class="card shadow-sm border-0">
-          <div class="card-header bg-white fw-bold">Verschenkte Geschenke</div>
+          <!-- Header mit Sortierauswahl -->
+          <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <span class="fw-bold">Verschenkte Geschenke</span>
+            <select id="sortVerschenktAuswahl" class="form-select form-select-sm w-auto" aria-label="Sortierung der verschenkten Geschenke">
+              <option value="neu">Sortiert: Neueste zuerst</option>
+              <option value="alt">Sortiert: Älteste zuerst</option>
+            </select>
+          </div>
           <ul id="verschenkteGeschenkeListe" class="list-group list-group-flush"></ul>
-        </div> 
+        </div>
       </div>
     </div>
+
+    <!-- Ansicht der geteilten Geschenkideen per Link -->
+    <div id="shareView" class="d-none">
+      <div class="row justify-content-center">
+        <div class="col-lg-8">
+          <h4 class="fw-bold mb-1">Geteilte Geschenkideen</h4>
+          <p id="shareInfo" class="text-muted small mb-3"></p>
+          <div id="shareInhalt"></div>
+        </div>
+      </div>
+    </div>  
   </main>
 
   <!-- POPUP-FENSTER: Geschenkidee anlegen (für Header-Button UND Einzelansicht) -->
@@ -209,7 +264,7 @@
             <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
           </div>
           <div class="modal-body">
-            
+
             <!-- Pflichtfeld 1: Vorhandene Person -->
             <div class="mb-3">
               <label class="form-label small fw-bold">Person *</label>
@@ -221,7 +276,8 @@
             <!-- Pflichtfeld 2: Bezeichnung (Text) -->
             <div class="mb-3">
               <label class="form-label small fw-bold">Bezeichnung (Geschenkidee) *</label>
-              <input type="text" id="modalGiftTitle" class="form-control" placeholder="z. B. Bluetooth-Kopfhörer" required>
+              <input type="text" id="modalGiftTitle" class="form-control" placeholder="z. B. Bluetooth-Kopfhörer" maxlength="100" required>
+              <div class="form-text text-end"><span id="modalGiftTitleZaehler">0</span>/100 Zeichen</div>
             </div>
 
             <!-- Pflichtfeld 3: Geschenk-Kategorie -->
@@ -237,7 +293,7 @@
               </select>
             </div>
 
-            <!-- HIER ERSCHEINEN DIE VORSCHLÄGE AUS DER vorschlaege.json -->
+            <!-- VORSCHLÄGE vorschlaege.json -->
             <div id="jsonVorschlaegeBox" class="mb-3 p-2 bg-light rounded border d-none">
               <div class="small fw-bold text-muted mb-2">Vorschläge aus Vorlagen-Katalog (Klick zum Übernehmen):</div>
               <div id="jsonVorschlaegeListe" class="d-flex flex-wrap gap-1"></div>
@@ -257,9 +313,31 @@
               <input type="url" id="modalGiftLink" class="form-control" placeholder="https://...">
             </div>
 
+            <!-- Bild (JPG/PNG, max. 5 MB) -->
+            <div class="mb-3">
+              <label class="form-label small fw-bold">Bild / Screenshot (JPG/PNG, max. 5 MB)</label>
+              <input type="file" id="modalGiftImage" class="form-control form-control-sm"
+                     accept="image/jpeg,image/png" onchange="pruefeUndVorschauBild(this)">
+              <div id="modalGiftImagePreviewBox" class="mt-2 d-none">
+                <img id="modalGiftImagePreview" src="" alt="Vorschau"
+                     class="img-thumbnail" style="max-height: 140px; object-fit: cover;">
+                <button type="button" class="btn btn-link btn-sm text-danger p-0 ms-2"
+                        onclick="entferneBildAuswahl()">Bild entfernen</button>
+              </div>
+            </div>
+
+            <!-- Datum um direkt als verschenkt zu speichern -->
+            <div id="modalGiftDatumBox" class="mb-3 d-none">
+              <label class="form-label small fw-bold">Verschenkt am (optional, nur bei „Als verschenkt speichern“)</label>
+              <input type="date" id="modalGiftDatum" class="form-control">
+              <button type="button" class="btn btn-link btn-sm p-0 mt-1"
+                      onclick="document.getElementById('modalGiftDatum').value = ''">Datum entfernen</button>
+            </div>
+
           </div>
           <div class="modal-footer">
             <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Abbrechen</button>
+            <button type="button" id="btnGiftAlsVerschenkt" class="btn btn-success btn-sm d-none" onclick="speichereAlsVerschenkt()">Als verschenkt speichern</button>
             <button type="submit" class="btn btn-primary btn-sm">Geschenkidee speichern</button>
           </div>
         </form>
@@ -279,12 +357,14 @@
           <div class="modal-body">
             <p id="verschenktTitel" class="fw-bold mb-3 text-break"></p>
             <div class="mb-3">
-              <label class="form-label small fw-bold">Anlass *</label>
-              <select id="verschenktAnlass" class="form-select" required></select>
+              <label class="form-label small fw-bold">Anlass (optional)</label>
+              <select id="verschenktAnlass" class="form-select"></select>
             </div>
             <div class="mb-3">
-              <label class="form-label small fw-bold">Datum *</label>
-              <input type="date" id="verschenktDatum" class="form-control" required>
+              <label class="form-label small fw-bold">Datum (optional)</label>
+              <input type="date" id="verschenktDatum" class="form-control">
+              <button type="button" class="btn btn-link btn-sm p-0 mt-1"
+                onclick="document.getElementById('verschenktDatum').value = ''">Datum entfernen</button>
             </div>
           </div>
           <div class="modal-footer">
@@ -292,6 +372,68 @@
             <button type="submit" class="btn btn-success btn-sm">Als verschenkt speichern</button>
           </div>
         </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Anzeige Ideen teilen -->
+  <div class="modal fade" id="shareModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-scrollable">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title fw-bold">Geschenkideen teilen</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <p class="small text-muted">
+            Wer den Link kennt, kann die Geschenkideen der gewählten Personen ansehen (nur lesen:
+            Titel, Link, Bild, Anlass). Gib den Link nur an Personen weiter, denen du vertraust.
+          </p>
+
+          <h6>1. Personen auswählen</h6>
+          <div id="shareAuswahl" class="mb-3"></div>
+
+          <div class="mb-3">
+            <label class="form-label small fw-bold">Gültigkeit</label>
+            <select id="shareGueltigkeit" class="form-select">
+              <option value="7">7 Tage</option>
+              <option value="30" selected>30 Tage</option>
+              <option value="90">90 Tage</option>
+            </select>
+          </div>
+
+          <button type="button" class="btn btn-primary w-100 mb-3" onclick="erstelleShareLink()">Link erstellen</button>
+
+          <div id="shareNeuerLinkBox" class="d-none mb-3">
+            <label class="form-label small fw-bold">Dein neuer Link</label>
+            <div class="input-group">
+              <input type="text" id="shareNeuerLink" class="form-control" readonly>
+              <button type="button" class="btn btn-outline-primary" onclick="kopiereShareLink(document.getElementById('shareNeuerLink').value, this)">Kopieren</button>
+            </div>
+          </div>
+
+          <hr>
+          <h6>Aktive Freigaben</h6>
+          <ul id="shareListe" class="list-group list-group-flush"></ul>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Schließen</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bild-Großansicht Modal (FA-19) -->
+  <div class="modal fade" id="imagePreviewModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+      <div class="modal-content">
+        <div class="modal-header py-2">
+          <h6 class="modal-title fw-bold text-break" id="imagePreviewTitle">Bildansicht</h6>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body text-center p-2">
+          <img id="imagePreviewFull" src="" alt="Geschenkidee" class="img-fluid rounded">
+        </div>
       </div>
     </div>
   </div>
@@ -309,13 +451,106 @@
     // Datensatz bearbeiten & aktuell geöffnete Person merken, Globale Variable Personenname
     let aktuelleBearbeitungsId = null;
     let aktuellePersonId = null;
-    let personenCache = []; // Cache für Personen, um Namen mit Apostroph vollständig anzunehmen
+    let personenCache = [];           // Cache für Personen, um Namen mit Apostroph vollständig anzunehmen
     let geschenkeCache = [];          // Geschenke der aktuell geöffneten Person
     let verschenktGiftId = null;      // Geschenk, das gerade als verschenkt markiert wird
     let verschenktGespeichert = false;
 
+    // Sortierung + Datums-Hilfsfunktionen
+    let aktuellePerson = null;   
+
+    function ladeSortierung(key, erlaubt, standard) {
+      try {
+        const wert = localStorage.getItem(key);
+        return erlaubt.includes(wert) ? wert : standard;
+      } catch (e) { return standard; }
+    }
+    function speichereSortierung(key, wert) {
+      try { localStorage.setItem(key, wert); } catch (e) { /* Speicher nicht verfügbar: egal */ }
+    }
+    let sortIdeen = ladeSortierung("sortIdeen", ["termin", "status", "neu", "az"], "termin");
+    let sortVerschenkt = ladeSortierung("sortVerschenkt", ["neu", "alt"], "neu");
+
+    const STATUS_REIHENFOLGE = { idee: 0, geplant: 1, besorgt: 2 };
+
+    // Heutiges Datum um 0 Uhr in lokaler Zeit (vermeidet UTC-Verschiebung)
+    function heuteLokal() {
+      const d = new Date();
+      return new Date(d.getFullYear(), d.getMonth(), d.getDate());
+    }
+
+    // Nächstes Auftreten eines Datums ab heute 
+    function naechstesAuftreten(datumStr, wiederkehrend) {
+      if (!datumStr) return null;
+      const [j, m, t] = String(datumStr).slice(0, 10).split("-").map(Number);
+      if (!j || !m || !t) return null;
+      const heute = heuteLokal();
+      if (!wiederkehrend) {
+        const d = new Date(j, m - 1, t);
+        return d >= heute ? d : null;
+      }
+      for (let jahr = heute.getFullYear(); jahr <= heute.getFullYear() + 1; jahr++) {
+        let tag = t;
+        // 29.02. in Nicht-Schaltjahren -> 28.02.
+        if (m === 2 && t === 29 && new Date(jahr, 1, 29).getMonth() !== 1) tag = 28;
+        const d = new Date(jahr, m - 1, tag);
+        if (d >= heute) return d;
+      }
+      return null;
+    }
+
+    // Termin eines Anlasses: Geburtstag kommt von der Person, Weihnachten/eigene vom Anlass
+    function anlassTermin(anlass, person) {
+      if (!anlass) return null;
+      const fest = anlass.fest === 1;
+      const name = (anlass.name || "").toLowerCase();
+      if (fest && name === "geburtstag") return naechstesAuftreten(person && person.birthday, true);
+      if (fest) return naechstesAuftreten(anlass.datum || (name === "weihnachten" ? "2000-12-24" : null), true);
+      return naechstesAuftreten(anlass.datum, anlass.wiederkehrend === 1);
+    }
+
+    function tageBis(datum) {
+      return Math.round((datum - heuteLokal()) / 86400000);
+    }
+    function tageText(n) {
+      return n === 0 ? "heute" : n === 1 ? "morgen" : `in ${n} Tagen`;
+    }
+    function vergleiche(a, b) {
+      return a < b ? -1 : a > b ? 1 : 0;
+    }
+
+    // Geschenkideen sortieren (Kopie, Original bleibt unverändert)
+    function sortiereIdeen(liste, modus) {
+      const termin = g => { const d = anlassTermin(g.occasions, aktuellePerson); return d ? d.getTime() : Infinity; };
+      const status = g => STATUS_REIHENFOLGE[g.status] ?? 99;
+      const neu = (a, b) => vergleiche(String(b.created_at), String(a.created_at));
+      const kopie = [...liste];
+      if (modus === "status") {
+        kopie.sort((a, b) => vergleiche(status(a), status(b)) || vergleiche(termin(a), termin(b)) || neu(a, b));
+      } else if (modus === "neu") {
+        kopie.sort(neu);
+      } else if (modus === "az") {
+        kopie.sort((a, b) => a.title.localeCompare(b.title, "de"));
+      } else { // "termin" (Standard): nächster Termin, bei Gleichstand Status, dann neueste
+        kopie.sort((a, b) => vergleiche(termin(a), termin(b)) || vergleiche(status(a), status(b)) || neu(a, b));
+      }
+      return kopie;
+    }
+
+    // Verschenkte Geschenke nach gift_date; Einträge ohne Datum stehen am Ende
+    function sortiereVerschenkte(liste, modus) {
+      const zeit = g => g.gift_date ? new Date(g.gift_date).getTime() : null;
+      return [...liste].sort((a, b) => {
+        const za = zeit(a), zb = zeit(b);
+        if (za === null && zb === null) return 0;
+        if (za === null) return 1;
+        if (zb === null) return -1;
+        return modus === "alt" ? za - zb : zb - za;
+      });
+    }
+
     // Ansichtwechsel-Funktion: Zeigt die gewünschte Ansicht und verbirgt die anderen
-    const ansichten = ["authView", "appView", "personView"];
+    const ansichten = ["authView", "appView", "personView", "shareView"];
 
     function zeigeAnsicht(name) {
       ansichten.forEach(id => {
@@ -327,14 +562,11 @@
     async function pruefeLoginStatus() {
       const { data: { user } } = await db.auth.getUser();
 
-      // Auswahl Ansicht Login und App
       if (!user) {
-        // Wenn kein Nutzer eingeloggt, zeige die Auth-Ansicht, verberge die anderen
         zeigeAnsicht("authView");
         document.getElementById("navUserInfo").style.display = "none";
         return;
       } else {
-        // Wenn ein Nutzer eingeloggt ist: Auth-Ansicht verbergen, App anzeigen
         zeigeAnsicht("appView");
         document.getElementById("navUserInfo").style.display = "flex";
         document.getElementById("userEmailDisplay").textContent = user.email;
@@ -342,38 +574,33 @@
         await pruefeUndSendeWeihnachtsMail(user);
         await pruefeUndSendeGeburtstagsMail(user);
         aktualisiereStatusMailAnzeige(user);
-        
       }
     }
 
     // 2. Ansichtwechsel zwischen App und Personenansicht
     function zeigePersonenAnsicht(person) {
       aktuellePersonId = person.id;
+      aktuellePerson = person;
       zeigeAnsicht("personView");
 
-      // Personendaten anzeigen
       document.getElementById("personName").textContent = person.name;
-      document.getElementById("personGeburtstag").textContent = person.birthday 
-        ? new Date(person.birthday).toLocaleDateString("de-DE") 
+      document.getElementById("personGeburtstag").textContent = person.birthday
+        ? new Date(person.birthday).toLocaleDateString("de-DE")
         : "Nicht angegeben";
       document.getElementById("personNotes").textContent = person.notes || "-";
 
-      // Anlässe und Geschenke dieser Person laden
       ladeAnlaesseFuerPerson();
       ladeGeschenkeFuerPerson(person.id);
     }
 
-    // Funktion Person öffnen für die View
     // Person anhand ihrer ID aus Supabase laden
     async function oeffnePerson(personId) {
-      // Aktuell eingeloggten Benutzer ermitteln
       const { data: { user } } = await db.auth.getUser();
       if (!user) {
         alert("Bitte zuerst einloggen!");
         return;
       }
 
-      // Gewählte Person aus der Datenbank laden
       const { data: person, error } = await db
         .from("persons")
         .select("*")
@@ -386,7 +613,6 @@
         return;
       }
 
-      // Personendaten anzeigen
       zeigePersonenAnsicht(person);
     }
 
@@ -408,7 +634,6 @@
       const { data, error } = await db.auth.signUp({ email, password });
 
       if (error) {
-        // Falls Supabase direkt einen Fehler meldet (z. B. "User already registered")
         if (error.message.toLowerCase().includes("already registered")) {
           alert("Diese E-Mail-Adresse ist bereits registriert. Bitte logge dich mit deinem ursprünglichen Passwort ein.");
         } else {
@@ -424,7 +649,7 @@
       }
     }
 
-    // 4. Einloggen (verständliche Fehlermeldung bei falschem/neuem Passwort)
+    // 4. Einloggen
     async function einloggen() {
       const email = document.getElementById("authEmail").value.trim();
       const password = document.getElementById("authPassword").value;
@@ -464,27 +689,26 @@
         "'": "&#39;"
       })[zeichen]);
     }
-    
+
     // Anlass einer Person zuordnen
     async function ordneAnlassZu(personId, occasionId) {
       const { error } = await db
         .from('person_occasions')
         .insert([{ person_id: personId, occasion_id: occasionId }]);
-      return error; // null, wenn erfolgreich
+      return error;
     }
 
     // 6. Nur die Personen des aktuell eingeloggten Nutzers abrufen
     async function ladePersonen() {
       const container = document.getElementById("personenListe");
-    
-      // Aktuell eingeloggten Nutzer (und seine lange UID) abfragen
+
       const { data: { user } } = await db.auth.getUser();
       if (!user) return;
 
       const { data, error } = await db
         .from('persons')
         .select('*')
-        .eq('user_id', user.id) // FILTER: Zeige nur Zeilen, deren user_id mit meiner UID übereinstimmt
+        .eq('user_id', user.id)
         .order('name', { ascending: true });
 
       if (error) {
@@ -492,14 +716,14 @@
         return;
       }
 
-      personenCache = data; // Cache aktualisieren, für ganzen Personennamen (gegen Bug mit Apostrophen)
+      personenCache = data;
+      ladeNaechsteAnlaesse();
 
       if (data.length === 0) {
         container.innerHTML = `<li class="list-group-item text-muted">Noch keine eigenen Personen gespeichert.</li>`;
         return;
       }
 
-      // Erst den ganzen HTML-Text zusammenbauen, dann einmal einsetzen
       container.innerHTML = data.map(p => `
         <li class="list-group-item list-group-item-action d-flex justify-content-between align-items-center gap-2 py-3"
           data-id="${p.id}" style="cursor: pointer;">
@@ -516,7 +740,6 @@
     }
 
     document.getElementById("personenListe").addEventListener("click", (event) => {
-      // Klick auf Bearbeiten/Löschen: Person über die ID aus dem Cache holen
       const btn = event.target.closest("button[data-aktion]");
       if (btn) {
         const person = personenCache.find(p => p.id === Number(btn.dataset.id));
@@ -529,19 +752,18 @@
         return;
       }
 
-      // Klick auf den Rest der Zeile: Personenansicht öffnen
       const eintrag = event.target.closest("li[data-id]");
       if (!eintrag) return;
       oeffnePerson(Number(eintrag.dataset.id));
     });
 
-    // 7. Bearbeitung starten 
+    // 7. Bearbeitung starten
     function starteBearbeitung(id, name, birthday, notes) {
       aktuelleBearbeitungsId = id;
       document.getElementById("nameInput").value = name;
       document.getElementById("birthdayInput").value = birthday !== "null" ? birthday : "";
       document.getElementById("notesInput").value = notes !== "null" ? notes : "";
-      
+
       const submitBtn = document.querySelector("#personForm button[type='submit']");
       submitBtn.textContent = "Änderungen speichern";
       submitBtn.classList.remove("btn-primary");
@@ -551,35 +773,33 @@
     // 8. Person speichern (Neu anlegen oder Aktualisieren)
     async function speicherePerson(event) {
       event.preventDefault();
- 
+
       const { data: { user } } = await db.auth.getUser();
       if (!user) return alert("Bitte zuerst einloggen!");
- 
+
       const name = document.getElementById("nameInput").value;
       const birthday = document.getElementById("birthdayInput").value || null;
       const notes = document.getElementById("notesInput").value;
- 
+
       if (aktuelleBearbeitungsId === null) {
-        // Neu anlegen – .select('id').single() liefert die ID der neuen Person zurück
         const { data: neuePerson, error } = await db
           .from('persons')
           .insert([{ user_id: user.id, name, birthday, notes }])
           .select('id')
           .single();
- 
+
         if (error) {
           alert("Fehler beim Speichern: " + error.message);
         } else {
           await ordneFesteAnlaesseZu(neuePerson.id);
         }
       } else {
-        // Aktualisieren
         const { error } = await db
           .from('persons')
           .update({ name, birthday, notes })
           .eq('id', aktuelleBearbeitungsId)
           .eq('user_id', user.id);
- 
+
         if (error) {
           alert("Fehler beim Aktualisieren: " + error.message);
         } else {
@@ -590,7 +810,7 @@
           submitBtn.classList.add("btn-primary");
         }
       }
- 
+
       document.getElementById("personForm").reset();
       ladePersonen();
     }
@@ -638,7 +858,7 @@
       const box = document.getElementById("jsonVorschlaegeBox");
       const liste = document.getElementById("jsonVorschlaegeListe");
 
-      const treffer = vorschlaegeMatrix[kategorie] || [];
+      const treffer = (typeof vorschlaegeMatrix !== "undefined" && vorschlaegeMatrix[kategorie]) || [];
 
       if (treffer.length === 0) {
         box.classList.add("d-none");
@@ -648,7 +868,7 @@
 
       box.classList.remove("d-none");
       liste.innerHTML = treffer.map(item => `
-        <button type="button" class="btn btn-sm btn-outline-primary" 
+        <button type="button" class="btn btn-sm btn-outline-primary"
           onclick="uebernehmeVorschlag('${esc(item.title)}')">
           + ${esc(item.title)}
         </button>
@@ -657,15 +877,15 @@
 
     // 12. Angeklickten Vorschlag direkt in das Bezeichnungs-Feld übernehmen
     function uebernehmeVorschlag(titel) {
-      document.getElementById("modalGiftTitle").value = titel;
+      document.getElementById("modalGiftTitle").value = titel.slice(0, 100);
+      aktualisiereTitelZaehler();
     }
 
-    // 13. Modal "Geschenk anlegen" öffnen (funktioniert vom Header UND aus der Einzelansicht!)
+    // 13. Modal "Geschenk anlegen" öffnen
     async function oeffneGeschenkModal(vorausgewaehltePersonId = null) {
       const { data: { user } } = await db.auth.getUser();
       if (!user) return alert("Bitte zuerst einloggen!");
 
-      // Vorhandene Personen des Nutzers laden
       const { data: personen, error } = await db
         .from('persons')
         .select('id, name')
@@ -681,7 +901,6 @@
       personSelect.innerHTML = `<option value="">Bitte Person wählen...</option>` +
         personen.map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join("");
 
-      // Vorhandene Anlässe laden
       const { data: anlaesse } = await db
         .from('occasions')
         .select('id, name')
@@ -694,42 +913,142 @@
 
       document.getElementById("globalGiftForm").reset();
       document.getElementById("jsonVorschlaegeBox").classList.add("d-none");
+      entferneBildAuswahl();
 
-      // Wenn aus der Einzelansicht geöffnet (oder eine Person offen ist), diese direkt vorauswählen
       const zielPerson = vorausgewaehltePersonId || aktuellePersonId;
       if (zielPerson) {
         personSelect.value = zielPerson;
       }
 
+      const inPersonenansicht = !!aktuellePersonId;
+      document.getElementById("btnGiftAlsVerschenkt").classList.toggle("d-none", !inPersonenansicht);
+      document.getElementById("modalGiftDatumBox").classList.toggle("d-none", !inPersonenansicht);
+      document.getElementById("modalGiftDatum").value =
+        new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().split("T")[0];
+
       new bootstrap.Modal(document.getElementById('giftCreateModal')).show();
     }
 
-    // 14. Geschenkidee in Supabase speichern
+    // 13.2. Bild-Validierung (Nur JPG/PNG, max. 5 MB) & Upload zu Supabase Storage ('geschenke-bilder')
+    const ERLAUBTE_BILDTYPEN = ["image/jpeg", "image/png"];
+    const MAX_BILD_GROESSE_BYTES = 5 * 1024 * 1024; // 5 MB
+
+    function validiereBildDatei(file) {
+      if (!file) return true;
+      if (!ERLAUBTE_BILDTYPEN.includes(file.type)) {
+        alert("Ungültiges Dateiformat! Bitte wähle nur JPG- oder PNG-Bilder aus.");
+        return false;
+      }
+      if (file.size > MAX_BILD_GROESSE_BYTES) {
+        alert("Das Bild ist zu groß! Maximal erlaubt sind 5 MB.");
+        return false;
+      }
+      return true;
+    }
+
+    function pruefeUndVorschauBild(input) {
+      const file = input.files && input.files[0];
+      if (!file || !validiereBildDatei(file)) {
+        entferneBildAuswahl();
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = e => {
+        document.getElementById("modalGiftImagePreview").src = e.target.result;
+        document.getElementById("modalGiftImagePreviewBox").classList.remove("d-none");
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function entferneBildAuswahl() {
+      const input = document.getElementById("modalGiftImage");
+      if (input) input.value = "";
+      const box = document.getElementById("modalGiftImagePreviewBox");
+      if (box) box.classList.add("d-none");
+      const img = document.getElementById("modalGiftImagePreview");
+      if (img) img.src = "";
+    }
+
+    // Wiederverwendbare Upload-Funktion
+    async function ladeBildHoch(file, userId) {
+      if (!file) return null;
+      if (!validiereBildDatei(file)) throw new Error("Bild entspricht nicht den Vorgaben (JPG/PNG, max. 5 MB).");
+
+      const endung = file.type === "image/png" ? "png" : "jpg";
+      const dateiPfad = `${userId}/${Date.now()}_${Math.random().toString(36).slice(2, 8)}.${endung}`;
+
+      const { error: uploadError } = await db.storage
+        .from('geschenke-bilder')
+        .upload(dateiPfad, file, { contentType: file.type, upsert: false });
+
+      if (uploadError) throw uploadError;
+
+      const { data: urlData } = db.storage.from('geschenke-bilder').getPublicUrl(dateiPfad);
+      return urlData.publicUrl;
+    }
+
+    function oeffneBildGrossansicht(url, titel) {
+      document.getElementById("imagePreviewTitle").textContent = titel || "Bildansicht";
+      document.getElementById("imagePreviewFull").src = url;
+      bootstrap.Modal.getOrCreateInstance(document.getElementById("imagePreviewModal")).show();
+    }
+
+    // 14. Geschenkidee (oder direkt verschenktes Geschenk) in Supabase speichern
     async function speichereGlobalesGeschenk(event) {
       event.preventDefault();
+      await speichereGeschenkAusModal(false);
+    }
+
+    async function speichereAlsVerschenkt() {
+      const form = document.getElementById("globalGiftForm");
+      if (!form.reportValidity()) return;
+      await speichereGeschenkAusModal(true);
+    }
+
+    async function speichereGeschenkAusModal(alsVerschenkt) {
+      const { data: { user } } = await db.auth.getUser();
+      if (!user) return alert("Bitte zuerst einloggen!");
 
       const person_id = Number(document.getElementById("modalGiftPerson").value);
       const title = document.getElementById("modalGiftTitle").value.trim();
       const category = document.getElementById("modalGiftCategory").value;
       const occasion_id = document.getElementById("modalGiftOccasion").value || null;
       const link = document.getElementById("modalGiftLink").value.trim() || null;
+      const bildDatei = document.getElementById("modalGiftImage").files[0] || null;
 
-      const { error } = await db
-        .from('gifts')
-        .insert([{
-          person_id: person_id,
-          title: title,
-          note: "Kategorie: " + category,
-          occasion_id: occasion_id ? Number(occasion_id) : null,
-          link: link,
-          status: 'idee'
-        }]);
+      if (bildDatei && !validiereBildDatei(bildDatei)) return;
+
+      let image_url = null;
+      try {
+        if (bildDatei) {
+          image_url = await ladeBildHoch(bildDatei, user.id);
+        }
+      } catch (err) {
+        return alert("Fehler beim Bildupload: " + err.message);
+      }
+
+      const eintrag = {
+        person_id: person_id,
+        title: title,
+        note: "Kategorie: " + category,
+        occasion_id: occasion_id ? Number(occasion_id) : null,
+        link: link,
+        image_url: image_url,
+        status: 'idee'
+      };
+
+      if (alsVerschenkt) {
+        eintrag.status = 'geschenkt';
+        eintrag.gift_date = document.getElementById("modalGiftDatum").value || null;
+      }
+
+      const { error } = await db.from('gifts').insert([eintrag]);
 
       if (error) {
         alert("Fehler beim Speichern: " + error.message);
       } else {
+        entferneBildAuswahl();
         bootstrap.Modal.getInstance(document.getElementById('giftCreateModal')).hide();
-        // Wenn wir gerade in der Einzelansicht dieser Person sind, Liste sofort neu laden
         if (aktuellePersonId === person_id) {
           ladeGeschenkeFuerPerson(person_id);
         }
@@ -746,25 +1065,32 @@
     async function ladeGeschenkeFuerPerson(personId) {
       const { data: gifts, error } = await db
         .from('gifts')
-        .select('*, occasions(name), gift_tasks(id, title, done)')
+        .select('*, occasions(name, datum, fest, wiederkehrend), gift_tasks(id, title, done)')
         .eq('person_id', personId)
         .order('created_at', { ascending: false });
 
       if (error) return;
-      geschenkeCache = gifts || [];
+      if (personId !== aktuellePersonId) return;
 
+      geschenkeCache = gifts || [];
+      rendereGeschenkeListen();
+    }
+
+    function rendereGeschenkeListen() {
       const ideenListe = document.getElementById("geschenkideenListe");
       const verschenktListe = document.getElementById("verschenkteGeschenkeListe");
 
-      const ideen = (gifts || []).filter(g => g.status !== 'geschenkt');
-      const verschenkte = (gifts || []).filter(g => g.status === 'geschenkt');
+      document.getElementById("sortIdeenAuswahl").value = sortIdeen;
+      document.getElementById("sortVerschenktAuswahl").value = sortVerschenkt;
+
+      const ideen = sortiereIdeen(geschenkeCache.filter(g => g.status !== 'geschenkt'), sortIdeen);
+      const verschenkte = sortiereVerschenkte(geschenkeCache.filter(g => g.status === 'geschenkt'), sortVerschenkt);
 
       ideenListe.innerHTML = ideen.length === 0
         ? `<li class="list-group-item text-muted">Noch keine Geschenkideen gespeichert.</li>`
         : ideen.map(g => {
             const s = STATUS_LABEL[g.status] || STATUS_LABEL.idee;
 
-            // Unteraufgaben nur im Status "geplant" anzeigen
             const aufgaben = (g.gift_tasks || []).sort((a, b) => a.id - b.id);
             const aufgabenHtml = g.status === 'geplant' ? `
               <div class="mt-2 ps-3 border-start">
@@ -794,15 +1120,29 @@
               `<option value="${wert}" ${g.status === wert ? "selected" : ""}>${text}</option>`
             ).join("");
 
+            const termin = anlassTermin(g.occasions, aktuellePerson);
+            const anlassBadge = g.occasions
+              ? `<span class="badge bg-light text-dark border ms-1">${esc(g.occasions.name)}${termin ? " · " + termin.toLocaleDateString("de-DE") : ""}</span>`
+              : "";
+
+            const bildHtml = g.image_url
+              ? `<div class="mt-2">
+                   <img src="${esc(g.image_url)}" alt="${esc(g.title)}"
+                        class="img-thumbnail" style="max-height: 110px; cursor: pointer;"
+                        onclick="oeffneBildGrossansicht('${esc(g.image_url)}', '${esc(g.title)}')">
+                 </div>`
+              : "";
+
             return `
               <li class="list-group-item">
                 <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-start gap-2">
                   <div class="text-break">
-                    <strong>${esc(g.title)}</strong>
+                    ${titelHtml(g.title)}
                     <span class="badge ${s.klasse} ms-1">${s.text}</span>
-                    ${g.occasions ? `<span class="badge bg-light text-dark border ms-1">${esc(g.occasions.name)}</span>` : ""}
+                    ${anlassBadge}
                     ${g.link ? `<a href="${esc(g.link)}" target="_blank" rel="noopener" class="ms-2 small">Link</a>` : ""}
                     <div class="small text-muted">${esc(g.note) || ""}</div>
+                    ${bildHtml}
                   </div>
                   <div class="d-flex align-items-center gap-1 flex-shrink-0">
                     <select class="form-select form-select-sm w-auto" data-status-select="${g.id}" aria-label="Status ändern">
@@ -817,26 +1157,38 @@
 
       verschenktListe.innerHTML = verschenkte.length === 0
         ? `<li class="list-group-item text-muted">Noch keine verschenkten Geschenke vorhanden.</li>`
-        : verschenkte.map(g => `
-            <li class="list-group-item">
-              <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-start gap-2">
-                <div class="text-break">
-                  <strong>${esc(g.title)}</strong>
-                  ${g.occasions ? `<span class="badge bg-light text-dark border ms-1">${esc(g.occasions.name)}</span>` : ""}
-                  ${g.gift_date ? `<small class="text-muted ms-1">(am ${new Date(g.gift_date).toLocaleDateString("de-DE")})</small>` : ""}
-                  ${g.link ? `<a href="${esc(g.link)}" target="_blank" rel="noopener" class="ms-2 small">Link</a>` : ""}
-                  <div class="small text-muted">${esc(g.note) || ""}</div>
+        : verschenkte.map(g => {
+            const bildHtml = g.image_url
+              ? `<div class="mt-2">
+                   <img src="${esc(g.image_url)}" alt="${esc(g.title)}"
+                        class="img-thumbnail" style="max-height: 90px; cursor: pointer;"
+                        onclick="oeffneBildGrossansicht('${esc(g.image_url)}', '${esc(g.title)}')">
+                 </div>`
+              : "";
+
+            return `
+              <li class="list-group-item">
+                <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-start gap-2">
+                  <div class="text-break">
+                    ${titelHtml(g.title)}
+                    ${g.occasions ? `<span class="badge bg-light text-dark border ms-1">${esc(g.occasions.name)}</span>` : ""}
+                    ${g.gift_date ? `<small class="text-muted ms-1">(am ${new Date(g.gift_date).toLocaleDateString("de-DE")})</small>` : ""}
+                    ${g.link ? `<a href="${esc(g.link)}" target="_blank" rel="noopener" class="ms-2 small">Link</a>` : ""}
+                    <div class="small text-muted">${esc(g.note) || ""}</div>
+                    ${bildHtml}
+                  </div>
+                  <div class="d-flex gap-1 flex-shrink-0">
+                    <button type="button" class="btn btn-sm btn-outline-secondary" onclick="setzeStatus(${g.id}, 'idee')">Idee</button>
+                    <button type="button" class="btn btn-sm btn-outline-danger" onclick="loescheGeschenk(${g.id})" title="Löschen">✕</button>
+                  </div>
                 </div>
-                <div class="d-flex gap-1 flex-shrink-0">
-                  <button type="button" class="btn btn-sm btn-outline-secondary" onclick="setzeStatus(${g.id}, 'idee')">↩ Idee</button>
-                  <button type="button" class="btn btn-sm btn-outline-danger" onclick="loescheGeschenk(${g.id})" title="Löschen">✕</button>
-                </div>
-              </div>
-            </li>
-          `).join("");
+              </li>`;
+          }).join("");
+      initTitelKlapp(ideenListe);
+      initTitelKlapp(verschenktListe);
     }
 
-    // Status einer Geschenkidee ändern (idee / geplant / besorgt / geschenkt)
+    // Status einer Geschenkidee ändern (idee / geplant / besorgt). "geschenkt" läuft über das Modal.
     async function setzeStatus(giftId, status) {
       const { error } = await db.from('gifts').update({ status, gift_date: null }).eq('id', giftId);
       if (error) alert("Fehler: " + error.message);
@@ -852,7 +1204,7 @@
       ladeGeschenkeFuerPerson(aktuellePersonId);
     }
 
-    // Event Delegation für die Unteraufgaben 
+    // Event Delegation für die Unteraufgaben
     const ideenListeEl = document.getElementById("geschenkideenListe");
 
     ideenListeEl.addEventListener("click", async (event) => {
@@ -923,7 +1275,7 @@
 
       if (error) {
         alert("Anlässe konnten nicht geladen werden: " + error.message);
-        ladeGeschenkeFuerPerson(aktuellePersonId);   // Dropdown zurücksetzen
+        ladeGeschenkeFuerPerson(aktuellePersonId);
         return;
       }
 
@@ -932,7 +1284,7 @@
 
       document.getElementById("verschenktTitel").textContent = gift.title;
       document.getElementById("verschenktAnlass").innerHTML =
-        `<option value="">Bitte Anlass wählen...</option>` +
+        `<option value="">Kein Anlass zugeordnet</option>` +
         anlaesse.map(a =>
           `<option value="${a.id}" ${a.id === gift.occasion_id ? "selected" : ""}>${esc(a.name)}</option>`
         ).join("");
@@ -944,12 +1296,12 @@
       bootstrap.Modal.getOrCreateInstance(document.getElementById("verschenktModal")).show();
     }
 
-    // Speichern: Status, Anlass und Datum setzen (Link und Notiz bleiben unberührt)
+    // Speichern: Status, Anlass und Datum setzen
     document.getElementById("verschenktForm").addEventListener("submit", async (event) => {
       event.preventDefault();
-      const occasion_id = Number(document.getElementById("verschenktAnlass").value);
-      const gift_date = document.getElementById("verschenktDatum").value;
-      if (!occasion_id || !gift_date) return;
+      const anlassWert = document.getElementById("verschenktAnlass").value;
+      const occasion_id = anlassWert ? Number(anlassWert) : null;
+      const gift_date = document.getElementById("verschenktDatum").value || null;
 
       const { error } = await db
         .from('gifts')
@@ -963,23 +1315,319 @@
       if (aktuellePersonId) ladeGeschenkeFuerPerson(aktuellePersonId);
     });
 
-    // Abbruch/Schließen ohne Speichern: Liste neu laden, damit das Dropdown wieder den alten Status zeigt
+    // Abbruch/Schließen ohne Speichern: Liste neu laden
     document.getElementById("verschenktModal").addEventListener("hidden.bs.modal", () => {
       if (!verschenktGespeichert && aktuellePersonId) ladeGeschenkeFuerPerson(aktuellePersonId);
       verschenktGiftId = null;
     });
 
-    // Geschenkidee in "Verschenktes Geschenk" umwandeln
-    async function alsGeschenktMarkieren(giftId) {
-      const heute = new Date().toISOString().split('T')[0];
-      const { error } = await db
-        .from('gifts')
-        .update({ status: 'geschenkt', gift_date: heute })
-        .eq('id', giftId);
+    // Die nächsten drei kommenden Anlässe über alle Personen des Nutzers
+    async function ladeNaechsteAnlaesse() {
+      const container = document.getElementById("naechsteAnlaesse");
+      try {
+        const personen = personenCache;
+        if (personen.length === 0) {
+          container.innerHTML = `<div class="col-12 text-muted small">Noch keine Personen – keine anstehenden Anlässe.</div>`;
+          return;
+        }
 
-      if (error) alert("Fehler: " + error.message);
-      else if (aktuellePersonId) ladeGeschenkeFuerPerson(aktuellePersonId);
+        const ids = personen.map(p => p.id);
+        const personMap = new Map(personen.map(p => [p.id, p]));
+
+        const [zRes, gRes] = await Promise.all([
+          db.from('person_occasions')
+            .select('person_id, occasion_id, occasions(id, name, datum, fest, wiederkehrend)')
+            .in('person_id', ids),
+          db.from('gifts')
+            .select('person_id, occasion_id')
+            .in('person_id', ids)
+            .neq('status', 'geschenkt')
+        ]);
+        if (zRes.error || gRes.error) throw (zRes.error || gRes.error);
+
+        const offenMap = new Map();
+        (gRes.data || []).forEach(g => {
+          if (g.occasion_id == null) return;
+          const key = `${g.person_id}-${g.occasion_id}`;
+          offenMap.set(key, (offenMap.get(key) || 0) + 1);
+        });
+
+        const termine = new Map();
+        (zRes.data || []).forEach(z => {
+          const a = z.occasions;
+          const p = personMap.get(z.person_id);
+          if (!a || !p) return;
+          const datum = anlassTermin(a, p);
+          if (!datum) return;
+
+          const istGeburtstag = a.fest === 1 && (a.name || "").toLowerCase() === "geburtstag";
+          const key = istGeburtstag ? `geb-${p.id}` : `anl-${a.id}`;
+          if (!termine.has(key)) termine.set(key, { datum, titel: a.name, namen: [], ids: [], offen: 0 });
+          const t = termine.get(key);
+          t.namen.push(p.name);
+          t.ids.push(p.id);
+          t.offen += offenMap.get(`${p.id}-${a.id}`) || 0;
+        });
+
+        const top = [...termine.values()]
+          .sort((a, b) => vergleiche(a.datum.getTime(), b.datum.getTime()) || a.titel.localeCompare(b.titel, "de"))
+          .slice(0, 3);
+
+        if (top.length === 0) {
+          container.innerHTML = `<div class="col-12 text-muted small">Keine anstehenden Anlässe gefunden.</div>`;
+          return;
+        }
+
+        container.innerHTML = top.map(t => {
+          const tage = tageBis(t.datum);
+          const einePerson = t.ids.length === 1;
+          const personenText = t.namen.length <= 2
+            ? t.namen.join(", ")
+            : `${t.namen.slice(0, 2).join(", ")} +${t.namen.length - 2} weitere`;
+          const offenText = t.offen === 0
+            ? `<span class="text-danger">Noch keine Geschenkidee</span>`
+            : `${t.offen} offene Geschenkidee${t.offen === 1 ? "" : "n"}`;
+          return `
+            <div class="col-12 col-md-4">
+              <div class="card shadow-sm border-0 h-100" ${einePerson ? `data-person-id="${t.ids[0]}" style="cursor: pointer;"` : ""}>
+                <div class="card-body">
+                  <div class="small text-muted">${t.datum.toLocaleDateString("de-DE")} · ${tageText(tage)}</div>
+                  <div class="fw-bold">${esc(t.titel)}</div>
+                  <div class="text-break">${esc(personenText)}</div>
+                  <div class="small text-muted mt-1">${offenText}</div>
+                </div>
+              </div>
+            </div>`;
+        }).join("");
+      } catch (e) {
+        container.innerHTML = `<div class="col-12 text-danger small">Anlässe konnten nicht geladen werden: ${esc(e.message)}</div>`;
+      }
     }
+
+    document.getElementById("naechsteAnlaesse").addEventListener("click", (event) => {
+      const karte = event.target.closest("[data-person-id]");
+      if (karte) oeffnePerson(Number(karte.dataset.personId));
+    });
+
+    document.getElementById("sortIdeenAuswahl").addEventListener("change", (event) => {
+      sortIdeen = event.target.value;
+      speichereSortierung("sortIdeen", sortIdeen);
+      rendereGeschenkeListen();
+    });
+    document.getElementById("sortVerschenktAuswahl").addEventListener("change", (event) => {
+      sortVerschenkt = event.target.value;
+      speichereSortierung("sortVerschenkt", sortVerschenkt);
+      rendereGeschenkeListen();
+    });
+
+    // ===== Teilen Per Link =====
+
+    const shareToken = new URLSearchParams(window.location.search).get("share");
+
+    function sichereUrl(url) {
+      return /^https?:\/\//i.test(String(url || "")) ? url : "";
+    }
+
+    // ---------- Nur-Lesen-Ansicht (ohne Login) ----------
+    async function zeigeShareAnsicht(token) {
+      zeigeAnsicht("shareView");
+      const info = document.getElementById("shareInfo");
+      const inhalt = document.getElementById("shareInhalt");
+      inhalt.innerHTML = `<p class="text-muted">Lade Geschenkideen...</p>`;
+
+      const { data, error } = await db.rpc("get_shared_gifts", { p_token: token });
+
+      if (error) {
+        info.textContent = "";
+        inhalt.innerHTML = `<div class="alert alert-danger">Die Freigabe konnte nicht geladen werden.</div>`;
+        return;
+      }
+      if (!data) {
+        info.textContent = "";
+        inhalt.innerHTML = `<div class="alert alert-warning">Dieser Link ist ungültig, abgelaufen oder wurde widerrufen.</div>`;
+        return;
+      }
+
+      info.textContent = "Nur Ansicht · gültig bis " + new Date(data.expires_at).toLocaleDateString("de-DE");
+
+      const personen = data.persons || [];
+      if (personen.length === 0) {
+        inhalt.innerHTML = `<div class="alert alert-info">In dieser Freigabe sind keine Personen mehr enthalten.</div>`;
+        return;
+      }
+
+      inhalt.innerHTML = personen.map(p => `
+        <div class="card shadow-sm border-0 mb-3">
+          <div class="card-header bg-white fw-bold text-break">${esc(p.name)}</div>
+          <ul class="list-group list-group-flush">
+            ${(p.gifts || []).length === 0
+              ? `<li class="list-group-item text-muted">Keine Geschenkideen vorhanden.</li>`
+              : p.gifts.map(g => {
+                  const link = sichereUrl(g.link);
+                  const bild = sichereUrl(g.image_url);
+                  return `
+                    <li class="list-group-item">
+                      <div class="d-flex flex-column flex-sm-row gap-3">
+                        ${bild ? `<img src="${esc(bild)}" alt="" class="rounded" loading="lazy"
+                                       style="width:120px; height:120px; object-fit:cover; cursor:pointer;"
+                                       onclick="oeffneBildGrossansicht('${esc(bild)}', '${esc(g.title)}')">` : ""}
+                        <div class="text-break">
+                          ${titelHtml(g.title)}
+                          ${g.occasion ? `<span class="badge bg-light text-dark border ms-1">${esc(g.occasion)}</span>` : ""}
+                          ${link ? `<div><a href="${esc(link)}" target="_blank" rel="noopener noreferrer" class="small">Link zur Idee</a></div>` : ""}
+                        </div>
+                      </div>
+                    </li>`;
+                }).join("")}
+          </ul>
+        </div>
+      `).join("");
+      initTitelKlapp(inhalt);
+    }
+
+    // ---------- Freigaben verwalten (eingeloggt) ----------
+    function baueShareUrl(token) {
+      return `${window.location.origin}${window.location.pathname}?share=${token}`;
+    }
+
+    async function kopiereShareLink(text, btn) {
+      try {
+        await navigator.clipboard.writeText(text);
+        if (btn) {
+          const alt = btn.textContent;
+          btn.textContent = "Kopiert ✓";
+          setTimeout(() => { btn.textContent = alt; }, 1500);
+        }
+      } catch (e) {
+        prompt("Link zum Kopieren:", text);
+      }
+    }
+
+    function oeffneShareModal() {
+      const box = document.getElementById("shareAuswahl");
+      box.innerHTML = personenCache.length === 0
+        ? `<p class="text-muted small">Lege zuerst Personen an.</p>`
+        : personenCache.map(p => `
+            <div class="form-check">
+              <input class="form-check-input" type="checkbox" value="${p.id}" id="shareP${p.id}" data-share-person>
+              <label class="form-check-label text-break" for="shareP${p.id}">${esc(p.name)}</label>
+            </div>`).join("");
+
+      document.getElementById("shareNeuerLinkBox").classList.add("d-none");
+      ladeShares();
+      bootstrap.Modal.getOrCreateInstance(document.getElementById("shareModal")).show();
+    }
+
+    async function erstelleShareLink() {
+      const ids = [...document.querySelectorAll("#shareAuswahl input[data-share-person]:checked")]
+        .map(c => Number(c.value));
+      if (ids.length === 0) return alert("Bitte mindestens eine Person auswählen.");
+
+      const { data: { user } } = await db.auth.getUser();
+      if (!user) return alert("Bitte zuerst einloggen!");
+
+      const tage = Number(document.getElementById("shareGueltigkeit").value);
+      const expires_at = new Date(Date.now() + tage * 24 * 60 * 60 * 1000).toISOString();
+
+      const { data, error } = await db
+        .from('shares')
+        .insert([{ user_id: user.id, person_ids: ids, expires_at }])
+        .select('token')
+        .single();
+
+      if (error) return alert("Fehler beim Erstellen des Links: " + error.message);
+
+      document.getElementById("shareNeuerLink").value = baueShareUrl(data.token);
+      document.getElementById("shareNeuerLinkBox").classList.remove("d-none");
+      ladeShares();
+    }
+
+    async function ladeShares() {
+      const liste = document.getElementById("shareListe");
+      const { data: { user } } = await db.auth.getUser();
+      if (!user) return;
+
+      const { data, error } = await db
+        .from('shares')
+        .select('id, token, person_ids, expires_at')
+        .eq('user_id', user.id)
+        .order('created_at', { ascending: false });
+
+      if (error) {
+        liste.innerHTML = `<li class="list-group-item px-0 text-danger small">Freigaben konnten nicht geladen werden: ${esc(error.message)}</li>`;
+        return;
+      }
+      if (!data || data.length === 0) {
+        liste.innerHTML = `<li class="list-group-item px-0 text-muted small">Noch keine Freigaben erstellt.</li>`;
+        return;
+      }
+
+      liste.innerHTML = data.map(s => {
+        const namen = (s.person_ids || [])
+          .map(id => (personenCache.find(p => p.id === id) || {}).name)
+          .filter(Boolean);
+        const abgelaufen = new Date(s.expires_at) <= new Date();
+        const datum = new Date(s.expires_at).toLocaleDateString("de-DE");
+        return `
+          <li class="list-group-item px-0">
+            <div class="fw-bold text-break">${esc(namen.join(", ") || "(Personen nicht mehr vorhanden)")}</div>
+            <div class="small ${abgelaufen ? "text-danger" : "text-muted"}">
+              ${abgelaufen ? "Abgelaufen am " : "Gültig bis "}${datum}
+            </div>
+            <div class="d-flex flex-wrap gap-1 mt-1">
+              ${abgelaufen ? "" : `<button type="button" class="btn btn-sm btn-outline-primary" data-share-kopieren="${esc(s.token)}">Link kopieren</button>`}
+              <button type="button" class="btn btn-sm btn-outline-danger" data-share-widerrufen="${s.id}">Widerrufen</button>
+            </div>
+          </li>`;
+      }).join("");
+    }
+
+    document.getElementById("shareListe").addEventListener("click", async (event) => {
+      const kopieren = event.target.closest("button[data-share-kopieren]");
+      if (kopieren) {
+        return kopiereShareLink(baueShareUrl(kopieren.dataset.shareKopieren), kopieren);
+      }
+
+      const widerrufen = event.target.closest("button[data-share-widerrufen]");
+      if (widerrufen) {
+        if (!confirm("Freigabe widerrufen? Der Link funktioniert danach nicht mehr.")) return;
+        const { error } = await db.from('shares').delete().eq('id', Number(widerrufen.dataset.shareWiderrufen));
+        if (error) return alert("Fehler beim Widerrufen: " + error.message);
+        ladeShares();
+      }
+    });
+
+    // Zähler im Titelfeld des Anlegen-Popups
+    function aktualisiereTitelZaehler() {
+      const feld = document.getElementById("modalGiftTitle");
+      document.getElementById("modalGiftTitleZaehler").textContent = feld.value.length;
+    }
+    document.getElementById("modalGiftTitle").addEventListener("input", aktualisiereTitelZaehler);
+    document.getElementById("giftCreateModal").addEventListener("show.bs.modal", aktualisiereTitelZaehler);
+
+    function titelHtml(titel) {
+      return `<div class="titel-klapp">${esc(titel)}</div>`;
+    }
+
+    function initTitelKlapp(container) {
+      container.querySelectorAll(".titel-klapp").forEach(el => {
+        if (el.scrollHeight <= el.clientHeight + 1) return;
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "btn btn-link btn-sm p-0 mb-1 d-block";
+        btn.dataset.titelToggle = "1";
+        btn.textContent = "mehr anzeigen";
+        el.insertAdjacentElement("afterend", btn);
+      });
+    }
+
+    document.addEventListener("click", (event) => {
+      const btn = event.target.closest("button[data-titel-toggle]");
+      if (!btn) return;
+      const titel = btn.previousElementSibling;
+      const offen = titel.classList.toggle("offen");
+      btn.textContent = offen ? "weniger anzeigen" : "mehr anzeigen";
+    });
 
     // Geschenk / Idee löschen
     async function loescheGeschenk(giftId) {
@@ -989,45 +1637,39 @@
         ladeGeschenkeFuerPerson(aktuellePersonId);
       }
     }
-    
+
     // 16. Anlässe der aktuellen Person anzeigen + Dropdown mit noch freien Anlässen füllen
     async function ladeAnlaesseFuerPerson() {
-      const personId = aktuellePersonId;   // merken, für Schutz gegen "zu späte" Antworten
+      const personId = aktuellePersonId;
       const { data: { user } } = await db.auth.getUser();
       if (!user || !personId) return;
- 
-      // (a) Alle Anlässe, die dieser Person zugeordnet sind
+
       const { data: zuordnungen, error: fehlerZ } = await db
         .from('person_occasions')
         .select('id, occasion_id, occasions(id, name, datum, fest, wiederkehrend)')
         .eq('person_id', personId);
- 
-      // (b) Alle Anlässe, die der Nutzer verwenden darf
-      //     (feste = user_id leer, eigene = seine ID)
+
       const { data: alleAnlaesse, error: fehlerA } = await db
         .from('occasions')
         .select('id, name, fest')
         .or(`user_id.is.null,user_id.eq.${user.id}`)
         .order('name', { ascending: true });
- 
-      // Hat der Nutzer inzwischen eine andere Person geöffnet? Dann Ergebnis verwerfen.
+
       if (personId !== aktuellePersonId) return;
- 
+
       const anlassListe = document.getElementById("anlassListe");
       const anlassAuswahl = document.getElementById("anlassAuswahl");
- 
-      // Fehlerausgabe, falls ein Datenbankfehler auftritt
+
       if (fehlerZ || fehlerA) {
         anlassListe.innerHTML = `<li class="list-group-item text-danger">Anlässe konnten nicht geladen werden: ${esc((fehlerZ || fehlerA).message)}</li>`;
         return;
       }
- 
-      // Liste der gewählten Anlässe: feste zuerst, dann alphabetisch
+
       const sortiert = zuordnungen
         .filter(z => z.occasions)
         .sort((a, b) => (b.occasions.fest - a.occasions.fest)
           || a.occasions.name.localeCompare(b.occasions.name, "de"));
- 
+
       anlassListe.innerHTML = sortiert.length === 0
         ? `<li class="list-group-item text-muted">Keine Anlässe ausgewählt.</li>`
         : sortiert.map(z => {
@@ -1047,17 +1689,15 @@
                 </div>
               </li>`;
           }).join("");
- 
-      // Dropdown: nur Anlässe, die die Person noch NICHT hat
+
       const gewaehlteIds = new Set(zuordnungen.map(z => z.occasion_id));
       const frei = alleAnlaesse.filter(a => !gewaehlteIds.has(a.id));
- 
+
       anlassAuswahl.innerHTML = frei.length === 0
         ? `<option value="">Keine weiteren Anlässe vorhanden</option>`
         : frei.map(a => `<option value="${a.id}">${esc(a.name)}</option>`).join("");
       document.getElementById("btnAnlassHinzu").disabled = frei.length === 0;
- 
-      // Eigene Anlässe (fest = 0) zum Löschen anbieten – Geburtstag/Weihnachten erscheinen hier nie
+
       const eigene = alleAnlaesse.filter(a => a.fest !== 1);
       document.getElementById("eigeneAnlaesseListe").innerHTML = eigene.length === 0
         ? `<li class="list-group-item px-0 text-muted small">Keine eigenen Anlässe vorhanden.</li>`
@@ -1069,93 +1709,82 @@
                 data-loesche-anlass-name="${esc(a.name)}">Löschen</button>
             </li>`).join("");
     }
- 
-    // Abwählen: Klick auf "✕" in der Anlassliste (Event Delegation, einmal registriert)
+
     document.getElementById("anlassListe").addEventListener("click", async (event) => {
       const btn = event.target.closest("button[data-zuordnung-id]");
       if (!btn) return;
- 
-      // Es wird nur die Zuordnung gelöscht – der Anlass und die Geschenkideen bleiben bestehen
+
       const { error } = await db
         .from('person_occasions')
         .delete()
         .eq('id', Number(btn.dataset.zuordnungId));
- 
+
       if (error) return alert("Fehler beim Abwählen: " + error.message);
       ladeAnlaesseFuerPerson();
     });
- 
-    // Vorhandenen Anlass hinzufügen
+
     document.getElementById("btnAnlassHinzu").addEventListener("click", async () => {
       const occasionId = Number(document.getElementById("anlassAuswahl").value);
       if (!occasionId || !aktuellePersonId) return;
- 
+
       const error = await ordneAnlassZu(aktuellePersonId, occasionId);
-      // 23505 = Unique-Regel verletzt = Anlass ist schon zugeordnet (kein echter Fehler)
       if (error && error.code !== '23505') return alert("Fehler beim Zuordnen: " + error.message);
       ladeAnlaesseFuerPerson();
     });
- 
-    // Neuen Anlass erstellen und direkt dieser Person zuordnen
+
     document.getElementById("btnAnlassNeu").addEventListener("click", async () => {
       const { data: { user } } = await db.auth.getUser();
       if (!user || !aktuellePersonId) return;
- 
+
       const name = document.getElementById("neuerAnlassName").value.trim();
       const datum = document.getElementById("neuerAnlassDatum").value || null;
       const wiederkehrend = document.getElementById("neuerAnlassWiederkehrend").checked ? 1 : 0;
- 
+
       if (!name) return alert("Bitte einen Namen für den Anlass eingeben.");
- 
-      // Schritt 1: Anlass anlegen. .select('id').single() liefert die neue ID zurück
+
       const { data: neuerAnlass, error } = await db
         .from('occasions')
         .insert([{ user_id: user.id, name, fest: 0, wiederkehrend, datum }])
         .select('id')
         .single();
- 
+
       if (error) return alert("Fehler beim Erstellen des Anlasses: " + error.message);
- 
-      // Schritt 2: Anlass dieser Person zuordnen
+
       const fehlerZuordnung = await ordneAnlassZu(aktuellePersonId, neuerAnlass.id);
       if (fehlerZuordnung) alert("Anlass wurde erstellt, aber die Zuordnung ist fehlgeschlagen: " + fehlerZuordnung.message);
- 
+
       document.getElementById("neuerAnlassName").value = "";
       document.getElementById("neuerAnlassDatum").value = "";
       document.getElementById("neuerAnlassWiederkehrend").checked = false;
       ladeAnlaesseFuerPerson();
     });
- 
-    // Eigenen Anlass endgültig löschen (bei allen Personen)
+
     document.getElementById("eigeneAnlaesseListe").addEventListener("click", async (event) => {
       const btn = event.target.closest("button[data-loesche-anlass-id]");
       if (!btn) return;
- 
+
       const anlassId = Number(btn.dataset.loescheAnlassId);
       const anlassName = btn.dataset.loescheAnlassName;
- 
+
       const { data: { user } } = await db.auth.getUser();
       if (!user) return;
- 
-      // Wie viele Geschenke hängen an diesem Anlass? (nur für die Rückfrage)
+
       const { count } = await db
         .from('gifts')
         .select('id', { count: 'exact', head: true })
         .eq('occasion_id', anlassId);
- 
+
       const hinweis = count > 0
         ? `\n\n${count} Geschenk(e)/Idee(n) bleiben erhalten, verlieren aber die Zuordnung zu diesem Anlass.`
         : "";
       if (!confirm(`Anlass "${anlassName}" bei allen Personen löschen?${hinweis}`)) return;
- 
-      // 1. Geschenke vom Anlass lösen, damit sie erhalten bleiben
+
       const { error: fehlerG } = await db
         .from('gifts')
         .update({ occasion_id: null })
         .eq('occasion_id', anlassId);
       if (fehlerG) return alert("Fehler bei den Geschenken: " + fehlerG.message);
- 
-      // 2. Anlass löschen. .select('id') liefert die tatsächlich gelöschten Zeilen zurück
+
       const { data: geloescht, error } = await db
         .from('occasions')
         .delete()
@@ -1163,28 +1792,26 @@
         .eq('user_id', user.id)
         .eq('fest', 0)
         .select('id');
- 
+
       if (error) return alert("Fehler beim Löschen: " + error.message);
       if (!geloescht || geloescht.length === 0) {
         return alert("Der Anlass wurde nicht gelöscht (fehlende Berechtigung in der Datenbank).");
       }
- 
+
       ladeAnlaesseFuerPerson();
       if (aktuellePersonId) ladeGeschenkeFuerPerson(aktuellePersonId);
     });
- 
-    // Ordnet einer Person alle festen Anlässe zu (Geburtstag, Weihnachten)
+
     async function ordneFesteAnlaesseZu(personId) {
       const { data: feste, error } = await db.from('occasions').select('id').eq('fest', 1);
       if (error || !feste || feste.length === 0) return;
- 
-      // Mehrere Zeilen mit einem einzigen insert
+
       const zeilen = feste.map(a => ({ person_id: personId, occasion_id: a.id }));
       const { error: fehler2 } = await db.from('person_occasions').insert(zeilen);
       if (fehler2) alert("Feste Anlässe konnten nicht zugeordnet werden: " + fehler2.message);
     }
 
-// 17. EmailJS Konfiguration (FA-10: Wöchentliche Statusmail vor Weihnachten)
+    // 17. EmailJS Konfiguration (Wöchentliche Statusmail vor Weihnachten)
     const EMAILJS_PUBLIC_KEY  = "ctiRUrVd5q9VYab3F";
     const EMAILJS_SERVICE_ID  = "service_tdmgcr6";
     const EMAILJS_TEMPLATE_ID = "template_p9fb6sp";
@@ -1196,9 +1823,8 @@
     async function pruefeUndSendeWeihnachtsMail(user, manuellKlick = false) {
       if (!user?.email || !window.emailjs) return;
 
-      // 1. Zeitraum prüfen: nur 1. November bis 24. Dezember
       const heute = new Date();
-      const monat = heute.getMonth() + 1; // 11 = Nov, 12 = Dez
+      const monat = heute.getMonth() + 1;
       const tag = heute.getDate();
       const istVorweihnachtszeit = (monat === 11 && tag >= 1) || (monat === 12 && tag <= 24);
 
@@ -1209,7 +1835,6 @@
         return;
       }
 
-      // 2. Wöchentlichen Abstand prüfen (7 Tage – gilt auch beim Button-Klick!)
       const storageKey = `weihnachtsmail_letzter_versand_${user.id}`;
       const letzterVersand = Number(localStorage.getItem(storageKey) || 0);
       const siebenTageMs = 7 * 24 * 60 * 60 * 1000;
@@ -1222,7 +1847,6 @@
         return;
       }
 
-      // 3. Eigene Personen, Geschenkideen und offene Aufgaben laden
       const { data: personen, error } = await db
         .from('persons')
         .select('id, name, gifts(title, status, gift_tasks(title, done))')
@@ -1236,7 +1860,6 @@
         return;
       }
 
-      // 4. HTML-Übersicht für Desktop & Smartphone bauen
       const kartenHtml = personen.map(p => {
         const aktiveGeschenke = (p.gifts || []).filter(g => g.status !== 'geschenkt');
 
@@ -1276,7 +1899,6 @@
           <p style="font-size:12px; color:#6c757d; margin-top:16px;">Gesendet vom Geschenke-Manager (https://geschenkemanager.pages.dev)</p>
         </div>`;
 
-      // 5. Über EmailJS absenden
       try {
         await emailjs.send(EMAILJS_SERVICE_ID, EMAILJS_TEMPLATE_ID, {
           to_email: user.email,
@@ -1295,7 +1917,7 @@
       }
     }
 
-    // 18. FA-09: Monatliche Geburtstags-Erinnerung für den Folgemonat inkl. Geschenkideen
+    // 18. Monatliche Geburtstags-Erinnerung für den Folgemonat inkl. Geschenkideen
     const MONATSNAMEN = [
       "Januar", "Februar", "März", "April", "Mai", "Juni",
       "Juli", "August", "September", "Oktober", "November", "Dezember"
@@ -1306,11 +1928,10 @@
 
       const heute = new Date();
       const aktuellesJahr = heute.getFullYear();
-      const aktuellerMonat = heute.getMonth() + 1; // 1–12
-      const folgeMonat = (aktuellerMonat % 12) + 1; // Jahreswechsel: 12 -> 1
+      const aktuellerMonat = heute.getMonth() + 1;
+      const folgeMonat = (aktuellerMonat % 12) + 1;
       const folgeMonatName = MONATSNAMEN[folgeMonat - 1];
 
-      // 1. Monatliche Sperre prüfen (1x pro Kalendermonat)
       const monatKey = `geburtstagsmail_versand_${user.id}_${aktuellesJahr}_${aktuellerMonat}`;
       const bereitsVersendet = Number(localStorage.getItem(monatKey) || 0);
 
@@ -1321,7 +1942,6 @@
         return;
       }
 
-      // 2. Personen und deren noch nicht verschenkte Geschenkideen abrufen
       const { data: personen, error } = await db
         .from('persons')
         .select('id, name, birthday, gifts(title, status)')
@@ -1330,10 +1950,9 @@
 
       if (error || !personen) return;
 
-      // 3. Personen mit Geburtstag im Folgemonat filtern (inkl. 29.02. ohne Zeitzonen-Shift)
       const geburtstagskinder = personen
         .filter(p => {
-          const teile = String(p.birthday).split('-'); // Format: YYYY-MM-DD
+          const teile = String(p.birthday).split('-');
           if (teile.length < 3) return false;
           const gebMonat = Number(teile[1]);
           return gebMonat === folgeMonat;
@@ -1344,7 +1963,6 @@
           return tagA - tagB;
         });
 
-      // Akzeptanzkriterium: Keine Geburtstage im Folgemonat -> keine Mail versenden
       if (geburtstagskinder.length === 0) {
         if (manuellKlick) {
           alert(`Für ${folgeMonatName} sind keine Geburtstage hinterlegt – es wurde keine E-Mail versendet.`);
@@ -1352,7 +1970,6 @@
         return;
       }
 
-      // 4. HTML-Mail bauen
       const kartenHtml = geburtstagskinder.map(p => {
         const [, , tagStr] = String(p.birthday).split('-');
         const datumAnzeige = `${tagStr}.${String(folgeMonat).padStart(2, '0')}.`;
@@ -1379,7 +1996,6 @@
           <p style="font-size:12px; color:#6c757d; margin-top:16px;">Gesendet vom Geschenke-Manager (https://geschenkemanager.pages.dev)</p>
         </div>`;
 
-      // 5. Über EmailJS absenden
       try {
         await emailjs.send(EMAILJS_SERVICE_ID, EMAILJS_TEMPLATE_ID, {
           to_email: user.email,
@@ -1428,7 +2044,7 @@
         }
       }
 
-      // --- FA-09: Geburtstags-Erinnerung (1x pro Kalendermonat) ---
+      // --- Geburtstags-Erinnerung (1x pro Kalendermonat) ---
       const heute = new Date();
       const monatKey = `geburtstagsmail_versand_${user.id}_${heute.getFullYear()}_${heute.getMonth() + 1}`;
       const gebVersandEl = document.getElementById("geburtstagsMailLetzterVersand");
@@ -1441,6 +2057,7 @@
           : "Noch nicht versendet";
       }
 
+      
       if (gebBtnEl) {
         if (letzterGebVersand > 0) {
           gebBtnEl.disabled = true;
@@ -1452,7 +2069,6 @@
       }
     }
 
-    // Manueller Versand FA-10 (respektiert die 7-Tage-Sperre)
     async function testeWeihnachtsMailManuell() {
       const { data: { user } } = await db.auth.getUser();
       if (!user) return;
@@ -1467,7 +2083,6 @@
       aktualisiereStatusMailAnzeige(user);
     }
 
-    // Manueller Versand FA-09 (respektiert die Monatssperre)
     async function testeGeburtstagsMailManuell() {
       const { data: { user } } = await db.auth.getUser();
       if (!user) return;
@@ -1484,8 +2099,13 @@
 
     // Beim Start der Seite ausführen
     document.addEventListener("DOMContentLoaded", () => {
+      // Link mit ?share=TOKEN: nur die Nur-Lesen-Ansicht zeigen, kein Login, keine Mails
+      if (shareToken) {
+        zeigeShareAnsicht(shareToken);
+        return;
+      }
       pruefeLoginStatus();
-      ladeVorschlaegeJson();
+      if (typeof ladeVorschlaegeJson === "function") ladeVorschlaegeJson();
     });
   </script>
 </body>
