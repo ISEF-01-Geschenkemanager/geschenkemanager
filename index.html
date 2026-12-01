@@ -312,13 +312,6 @@
               <label class="form-label small fw-bold">Link (optional)</label>
               <input type="url" id="modalGiftLink" class="form-control" placeholder="https://...">
             </div>
-            <!-- Datum um direkt als verschenkt zu speichern-->
-            <div id="modalGiftDatumBox" class="mb-3 d-none">
-              <label class="form-label small fw-bold">Verschenkt am (optional, nur bei „Als verschenkt speichern“)</label>
-              <input type="date" id="modalGiftDatum" class="form-control">
-              <button type="button" class="btn btn-link btn-sm p-0 mt-1"
-                      onclick="document.getElementById('modalGiftDatum').value = ''">Datum entfernen</button>
-            </div>
 
             <!-- Bild (JPG/PNG, max. 5 MB) -->
             <div class="mb-3">
@@ -686,7 +679,7 @@
       alert("Sie haben sich erfolgreich ausgeloggt.");
     }
 
-    // HTML-Sonderzeichen in Datenbankinhalten absichern
+// HTML-Sonderzeichen in Datenbankinhalten absichern
     function esc(text) {
       return String(text ?? "").replace(/[&<>"']/g, zeichen => ({
         "&": "&amp;",
@@ -696,7 +689,6 @@
         "'": "&#39;"
       })[zeichen]);
     }
-
     // Anlass einer Person zuordnen
     async function ordneAnlassZu(personId, occasionId) {
       const { error } = await db
@@ -812,7 +804,7 @@
         } else {
           aktuelleBearbeitungsId = null;
           const submitBtn = document.querySelector("#personForm button[type='submit']");
-          submitBtn.textContent = "In Datenbank speichern";
+          submitBtn.textContent = "Speichern";
           submitBtn.classList.remove("btn-success");
           submitBtn.classList.add("btn-primary");
         }
@@ -851,7 +843,7 @@
           aktuelleBearbeitungsId = null;
           document.getElementById("personForm").reset();
           const submitBtn = document.querySelector("#personForm button[type='submit']");
-          submitBtn.textContent = "In Datenbank speichern";
+          submitBtn.textContent = "Speichern";
           submitBtn.classList.remove("btn-success");
           submitBtn.classList.add("btn-primary");
         }
@@ -926,13 +918,6 @@
       if (zielPerson) {
         personSelect.value = zielPerson;
       }
-      
-      const inPersonenansicht = !!aktuellePersonId;
-      document.getElementById("btnGiftAlsVerschenkt").classList.toggle("d-none", !inPersonenansicht);
-      document.getElementById("modalGiftDatumBox").classList.toggle("d-none", !inPersonenansicht);
-      document.getElementById("modalGiftDatum").value =
-        new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().split("T")[0];
-
 
       const inPersonenansicht = !!aktuellePersonId;
       document.getElementById("btnGiftAlsVerschenkt").classList.toggle("d-none", !inPersonenansicht);
@@ -943,7 +928,7 @@
       new bootstrap.Modal(document.getElementById('giftCreateModal')).show();
     }
 
-    // 13.2. Bild-Validierung (Nur JPG/PNG, max. 5 MB) & Upload zu Supabase Storage ('geschenke-bilder')
+    // 13.2. Bild-Validierung (Nur JPG/PNG, max. 5 MB) & Upload zu Supabase Storage
     const ERLAUBTE_BILDTYPEN = ["image/jpeg", "image/png"];
     const MAX_BILD_GROESSE_BYTES = 5 * 1024 * 1024; // 5 MB
 
@@ -1023,7 +1008,6 @@
       const { data: { user } } = await db.auth.getUser();
       if (!user) return alert("Bitte zuerst einloggen!");
 
-    async function speichereGeschenkAusModal(alsVerschenkt) {
       const person_id = Number(document.getElementById("modalGiftPerson").value);
       const title = document.getElementById("modalGiftTitle").value.trim();
       const category = document.getElementById("modalGiftCategory").value;
@@ -1069,6 +1053,7 @@
         }
       }
     }
+
     // 15. Geschenkideen & verschenkte Geschenke in der Einzelansicht (personView) anzeigen
     const STATUS_LABEL = {
       idee:    { text: "Idee",    klasse: "bg-secondary" },
@@ -1076,7 +1061,6 @@
       besorgt: { text: "Besorgt", klasse: "bg-info text-dark" }
     };
 
-    // Laden und rendern sind getrennt
     async function ladeGeschenkeFuerPerson(personId) {
       const { data: gifts, error } = await db
         .from('gifts')
@@ -1826,6 +1810,14 @@
       if (fehler2) alert("Feste Anlässe konnten nicht zugeordnet werden: " + fehler2.message);
     }
 
+    // Hilfsfunktion: Prüft, ob einer Person ein bestimmter Anlass (z. B. "Weihnachten" oder "Geburtstag") zugeordnet ist
+    function hatPersonAnlass(person, anlassName) {
+      const ziel = anlassName.toLowerCase();
+      return (person.person_occasions || []).some(
+        po => po.occasions && (po.occasions.name || "").trim().toLowerCase() === ziel
+      );
+    }
+
     // 17. EmailJS Konfiguration (Wöchentliche Statusmail vor Weihnachten)
     const EMAILJS_PUBLIC_KEY  = "ctiRUrVd5q9VYab3F";
     const EMAILJS_SERVICE_ID  = "service_tdmgcr6";
@@ -1862,15 +1854,20 @@
         return;
       }
 
-      const { data: personen, error } = await db
+      const { data: allePersonen, error } = await db
         .from('persons')
-        .select('id, name, gifts(title, status, gift_tasks(title, done))')
+        .select('id, name, person_occasions(occasions(name)), gifts(title, status, gift_tasks(title, done))')
         .eq('user_id', user.id)
         .order('name', { ascending: true });
 
-      if (error || !personen || personen.length === 0) {
+      if (error || !allePersonen) return;
+
+      // Nur Personen berücksichtigen, denen der Anlass "Weihnachten" zugeordnet ist
+      const personen = allePersonen.filter(p => hatPersonAnlass(p, "Weihnachten"));
+
+      if (personen.length === 0) {
         if (manuellKlick) {
-          alert("Es sind noch keine Personen angelegt, für die eine Statusmail erstellt werden kann.");
+          alert("Es sind keine Personen mit dem zugeordneten Anlass „Weihnachten“ vorhanden – es wurde keine E-Mail versendet.");
         }
         return;
       }
@@ -1909,7 +1906,7 @@
       const inhaltHtml = `
         <div style="font-family:Arial, sans-serif; max-width:600px; margin:0 auto; padding:16px; background:#f8f9fa; color:#212529;">
           <h2 style="color:#0d6efd; margin-top:0;">Dein wöchentlicher Weihnachts-Planungsstand</h2>
-          <p style="font-size:14px;">Hallo! Hier ist deine aktuelle Übersicht für alle angelegten Personen:</p>
+          <p style="font-size:14px;">Hallo! Hier ist deine aktuelle Übersicht für alle Personen mit zugeordnetem Anlass „Weihnachten“:</p>
           ${kartenHtml}
           <p style="font-size:12px; color:#6c757d; margin-top:16px;">Gesendet vom Geschenke-Manager (https://geschenkemanager.pages.dev)</p>
         </div>`;
@@ -1922,7 +1919,7 @@
         });
         localStorage.setItem(storageKey, String(Date.now()));
         if (manuellKlick) {
-          alert("Statusmail wurde erfolgreich an " + user.email + " versendet! Der nächste Versand ist in 7 Tagen wieder möglich.");
+          alert("Statusmail wurde erfolgreich an " + user.email + " versendet. Der nächste Versand ist in 7 Tagen wieder möglich.");
         }
       } catch (err) {
         console.error("EmailJS-Fehler:", err);
@@ -1959,14 +1956,16 @@
 
       const { data: personen, error } = await db
         .from('persons')
-        .select('id, name, birthday, gifts(title, status)')
+        .select('id, name, birthday, person_occasions(occasions(name)), gifts(title, status)')
         .eq('user_id', user.id)
         .not('birthday', 'is', null);
 
       if (error || !personen) return;
 
+      // Nur Personen berücksichtigen, denen "Geburtstag" zugeordnet ist UND deren Geburtstag im Folgemonat liegt
       const geburtstagskinder = personen
         .filter(p => {
+          if (!hatPersonAnlass(p, "Geburtstag")) return false;
           const teile = String(p.birthday).split('-');
           if (teile.length < 3) return false;
           const gebMonat = Number(teile[1]);
@@ -1980,7 +1979,7 @@
 
       if (geburtstagskinder.length === 0) {
         if (manuellKlick) {
-          alert(`Für ${folgeMonatName} sind keine Geburtstage hinterlegt – es wurde keine E-Mail versendet.`);
+          alert(`Für ${folgeMonatName} sind keine Personen mit zugeordnetem Anlass „Geburtstag“ hinterlegt – es wurde keine E-Mail versendet.`);
         }
         return;
       }
@@ -2029,7 +2028,7 @@
       }
     }
 
-    // Anzeige & Sperren für beide Mail-Buttons (FA-09 & FA-10) aktualisieren
+    // Anzeige & Sperren für beide Mail-Buttons aktualisieren
     function aktualisiereStatusMailAnzeige(user) {
       if (!user) return;
       const empfaengerEl = document.getElementById("statusMailEmpfaenger");
@@ -2072,7 +2071,6 @@
           : "Noch nicht versendet";
       }
 
-      
       if (gebBtnEl) {
         if (letzterGebVersand > 0) {
           gebBtnEl.disabled = true;
