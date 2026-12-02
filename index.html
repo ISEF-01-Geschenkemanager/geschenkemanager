@@ -243,7 +243,7 @@
     </div>
 
     <!-- Ansicht der geteilten Geschenkideen per Link-->
-    <div id="shareView" class=""d-none">
+    <div id="shareView" class="d-none">
       <div class="row justify-content-center">
         <div class="col-lg-8">
           <h4 class="fw-bold mb-1">Geteilte Geschenkideen</h4>
@@ -1333,7 +1333,7 @@
     }
 
     // ---------- Nur-Lesen-Ansicht (ohne Login) ----------
-    async function zeigeShareAnsicht(token) {
+   async function zeigeShareAnsicht(token) {
       zeigeAnsicht("shareView");
       const info = document.getElementById("shareInfo");
       const inhalt = document.getElementById("shareInhalt");
@@ -1342,8 +1342,10 @@
       const { data, error } = await db.rpc("get_shared_gifts", { p_token: token });
 
       if (error) {
+        console.error("get_shared_gifts Fehler:", error);   // Details in der Browser-Konsole (F12)
         info.textContent = "";
-        inhalt.innerHTML = `<div class="alert alert-danger">Die Freigabe konnte nicht geladen werden.</div>`;
+        inhalt.innerHTML = `<div class="alert alert-danger">Die Freigabe konnte nicht geladen werden.
+          <div class="small mt-1">${esc(error.code || "")} ${esc(error.message || "")}</div></div>`;
         return;
       }
       if (!data) {
@@ -1382,12 +1384,12 @@
                       </div>
                     </li>`;
                 }).join("")}
-            initTitelKlapp(inhalt);    
           </ul>
         </div>
       `).join("");
-    }
 
+      initTitelKlapp(inhalt);   // jetzt AUSSERHALB des Template-Strings
+    }
     // ---------- Freigaben verwalten (eingeloggt) ----------
     function baueShareUrl(token) {
       return `${window.location.origin}${window.location.pathname}?share=${token}`;
