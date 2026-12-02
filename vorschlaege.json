@@ -2,22 +2,65 @@
   "Technik & Elektronik": [
     { "title": "Bluetooth-Kopfhörer", "note": "Kabellos für unterwegs" },
     { "title": "Powerbank mit Schnellladefunktion", "note": "Praktisch für Reisen" },
-    { "title": "Smartwatch / Fitness-Tracker", "note": "Ideal für Sportbegeisterte" }
+    { "title": "Smartwatch / Fitness-Tracker", "note": "Ideal für Sportbegeisterte" },
+    { "title": "Kabelloses Ladepad", "note": "Für das Smartphone am Nachttisch" },
+    { "title": "Wasserfester Bluetooth-Lautsprecher", "note": "Für Garten, Bad und Ausflüge" },
+    { "title": "E-Book-Reader", "note": "Viele Bücher in einem Gerät" }
   ],
   "Bücher & Medien": [
     { "title": "Aktueller Bestseller-Roman", "note": "Spannende Lektüre" },
-    { "title": "Hörbuch-Gutschein (3 Monate)", "note": "Für lange Autofahrten" }
+    { "title": "Hörbuch-Gutschein (3 Monate)", "note": "Für lange Autofahrten" },
+    { "title": "Bildband zum Lieblingsthema", "note": "Schön zum Blättern" },
+    { "title": "Kochbuch für das Lieblingsessen", "note": "Neue Rezepte entdecken" },
+    { "title": "Zeitschriften-Abo (3 Monate)", "note": "Regelmäßig neuer Lesestoff" },
+    { "title": "Streaming-Gutschein", "note": "Filme und Serien für gemütliche Abende" }
   ],
   "Sport & Freizeit": [
     { "title": "Isolier-Trinkflasche Edelstahl", "note": "Hält kalt und warm" },
-    { "title": "Gutschein für Kletterhalle / Outdoor-Shop", "note": "Gemeinsame Aktivität" }
+    { "title": "Gutschein für Kletterhalle / Outdoor-Shop", "note": "Gemeinsame Aktivität" },
+    { "title": "Yogamatte oder Fitnessband-Set", "note": "Für das Training zuhause" },
+    { "title": "Leichter Wanderrucksack", "note": "Für Tagestouren" },
+    { "title": "Stirnlampe für Outdoor-Aktivitäten", "note": "Praktisch in der Dämmerung" },
+    { "title": "Laufsocken- oder Funktionsshirt-Set", "note": "Für Training und Wettkampf" }
   ],
   "Erlebnis & Gutschein": [
     { "title": "Kinogutschein für zwei Personen", "note": "Inklusive Popcorn" },
-    { "title": "Wellness- oder Massage-Gutschein", "note": "Zum Entspannen" }
+    { "title": "Wellness- oder Massage-Gutschein", "note": "Zum Entspannen" },
+    { "title": "Restaurant-Gutschein", "note": "Gemeinsames Essen" },
+    { "title": "Konzert- oder Theaterkarten", "note": "Ein besonderer Abend" },
+    { "title": "Kochkurs oder Workshop", "note": "Etwas Neues lernen" },
+    { "title": "Tagesausflug oder Museumsbesuch", "note": "Gemeinsame Zeit" }
+  ],
+  "Genuss & Kulinarik": [
+    { "title": "Feinkost-Geschenkkorb", "note": "Herzhaftes und Süßes" },
+    { "title": "Hochwertige Pralinen oder Schokolade", "note": "Zum Naschen" },
+    { "title": "Wein-, Gin- oder Saft-Probierset", "note": "Zum Entdecken" },
+    { "title": "Gewürz- oder Olivenöl-Set", "note": "Für Hobbyköchinnen und -köche" },
+    { "title": "Selbstgebackene Plätzchen oder Marmelade", "note": "Persönlich und lecker" },
+    { "title": "Grillgewürz-Set", "note": "Für Grillabende" }
+  ],
+  "Haus & Wohnen": [
+    { "title": "Kuscheldecke", "note": "Für gemütliche Abende" },
+    { "title": "Bilderrahmen-Set", "note": "Für Lieblingsfotos" },
+    { "title": "Schöne Vase oder Windlicht", "note": "Dekoration fürs Zuhause" },
+    { "title": "Hochwertiges Handtuch- oder Badeset", "note": "Ein bisschen Luxus im Alltag" },
+    { "title": "LED-Lichterkette oder Stimmungslampe", "note": "Gemütliches Licht" },
+    { "title": "Hochwertiges Küchenmesser", "note": "Für Hobbyköchinnen und -köche" }
+  ],
+  "Spiele & Hobby": [
+    { "title": "Gesellschaftsspiel für den Spieleabend", "note": "Für Familie und Freunde" },
+    { "title": "Puzzle mit Lieblingsmotiv (1000 Teile)", "note": "Ruhige Beschäftigung" },
+    { "title": "Malen-nach-Zahlen- oder Bastelset", "note": "Kreativ entspannen" },
+    { "title": "Notizbuch mit hochwertigem Stift", "note": "Für Ideen und Pläne" },
+    { "title": "Experimentier- oder Baukasten", "note": "Für Neugierige" },
+    { "title": "Kartenspiel-Set", "note": "Für unterwegs und Urlaub" }
   ],
   "Sonstiges": [
     { "title": "Hochwertiges Kaffee- oder Tee-Probierpaket", "note": "Für Genießer" },
-    { "title": "Personalisierte Fototasse", "note": "Persönliche Erinnerung" }
+    { "title": "Personalisierte Fototasse", "note": "Persönliche Erinnerung" },
+    { "title": "Fotobuch mit gemeinsamen Erinnerungen", "note": "Persönlich und bleibend" },
+    { "title": "Duftkerze oder Raumduft", "note": "Für eine gemütliche Atmosphäre" },
+    { "title": "Zimmerpflanze mit schönem Topf", "note": "Frische fürs Zuhause" },
+    { "title": "Handgeschriebener Brief mit kleiner Aufmerksamkeit", "note": "Von Herzen" }
   ]
 }
