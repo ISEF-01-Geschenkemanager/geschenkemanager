@@ -272,7 +272,7 @@
       <div class="modal-content">
         <form id="globalGiftForm" onsubmit="speichereGlobalesGeschenk(event)">
           <div class="modal-header">
-            <h5 class="modal-title fw-bold">Neue Geschenkidee erfassen</h5>
+            <h5 id="giftModalTitel" class="modal-title fw-bold">Neue Geschenkidee erfassen</h5>
             <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
           </div>
           <div class="modal-body">
@@ -353,7 +353,7 @@
           <div class="modal-footer">
             <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Abbrechen</button>
             <button type="button" id="btnGiftAlsVerschenkt" class="btn btn-success btn-sm d-none" onclick="speichereAlsVerschenkt()">Als verschenkt speichern</button>
-            <button type="submit" class="btn btn-primary btn-sm">Geschenkidee speichern</button>
+            <button type="submit" id="btnGiftSpeichern" class="btn btn-primary btn-sm">Geschenkidee speichern</button>
           </div>
         </form>
       </div>
@@ -470,6 +470,8 @@
     let geschenkeCache = [];          // Geschenke der aktuell geöffneten Person
     let verschenktGiftId = null;      // Geschenk, das gerade als verschenkt markiert wird
     let verschenktGespeichert = false;
+    let aktuelleGeschenkBearbeitungsId = null;   // null = neue Idee, sonst ID der Idee, die bearbeitet wird
+    let bearbeitungBildUrl = null;               // bisheriges Bild der Idee (bleibt erhalten, wenn kein neues gewählt wird)
  
     // Sortierung + Datums-Hilfsfunktionen
     let aktuellePerson = null;   
@@ -779,12 +781,16 @@
       document.getElementById("nameInput").value = name;
       document.getElementById("birthdayInput").value = birthday !== "null" ? birthday : "";
       document.getElementById("notesInput").value = (notes !== "null" ? notes : "").slice(0, 100);
-        aktualisiereNotesZaehler();
- 
+      aktualisiereNotesZaehler();
+
       const submitBtn = document.querySelector("#personForm button[type='submit']");
       submitBtn.textContent = "Änderungen speichern";
       submitBtn.classList.remove("btn-primary");
       submitBtn.classList.add("btn-success");
+
+      // Formular-Karte in den sichtbaren Bereich holen (v. a. mobil nötig)
+      document.getElementById("personForm").closest(".card")
+        .scrollIntoView({ behavior: "smooth", block: "start" });
     }
  
     // 8. Person speichern (Neu anlegen oder Aktualisieren)
@@ -938,7 +944,7 @@
       return k;
     }
  
-    // Wie oft kommt jede Kategorie bei Ideen UND verschenkten Geschenken der Person vor?
+    // Wie oft kommt jede Kategorie bei Ideen UND verschenkten Geschenken vor
     // Rangliste: häufigste Kategorie zuerst, bei Gleichstand bleibt die Reihenfolge der Matrix.
     function analysiereKategorien() {
       const haeufigkeit = {};
@@ -1005,7 +1011,7 @@
       behalten = behalten.concat(erzeugeVorschlaege(ANZAHL_VORSCHLAEGE - behalten.length, behalten));
       aktuelleVorschlaege = behalten;
  
-      // Hinweistext: warum diese Vorschläge?
+      // Hinweistext: warum diese Vorschläge
       const { haeufigkeit, rangliste } = analysiereKategorien();
       const bekannteKategorien = rangliste.filter(k => haeufigkeit[k] > 0);
       hinweis.textContent = aktuelleVorschlaege.length === 0 ? ""
@@ -1121,6 +1127,13 @@
       document.getElementById("globalGiftForm").reset();
       document.getElementById("jsonVorschlaegeBox").classList.add("d-none");
       entferneBildAuswahl();
+
+        // Normalmodus (neue Idee): Bearbeitungsstatus zurücksetzen
+        aktuelleGeschenkBearbeitungsId = null;
+        bearbeitungBildUrl = null;
+        document.getElementById("giftModalTitel").textContent = "Neue Geschenkidee erfassen";
+        document.getElementById("btnGiftSpeichern").textContent = "Geschenkidee speichern";
+        personSelect.disabled = false;
  
       const zielPerson = vorausgewaehltePersonId || aktuellePersonId;
       if (zielPerson) {
@@ -1174,6 +1187,7 @@
       if (box) box.classList.add("d-none");
       const img = document.getElementById("modalGiftImagePreview");
       if (img) img.src = "";
+      bearbeitungBildUrl = null;   // "Bild entfernen" gilt beim Bearbeiten auch für das bisherige Bild
     }
  
     // Wiederverwendbare Upload-Funktion
@@ -1215,16 +1229,16 @@
     async function speichereGeschenkAusModal(alsVerschenkt) {
       const { data: { user } } = await db.auth.getUser();
       if (!user) return alert("Bitte zuerst einloggen!");
- 
+
       const person_id = Number(document.getElementById("modalGiftPerson").value);
       const title = document.getElementById("modalGiftTitle").value.trim();
       const category = document.getElementById("modalGiftCategory").value;
       const occasion_id = document.getElementById("modalGiftOccasion").value || null;
       const link = document.getElementById("modalGiftLink").value.trim() || null;
       const bildDatei = document.getElementById("modalGiftImage").files[0] || null;
- 
+
       if (bildDatei && !validiereBildDatei(bildDatei)) return;
- 
+
       let image_url = null;
       try {
         if (bildDatei) {
@@ -1233,28 +1247,55 @@
       } catch (err) {
         return alert("Fehler beim Bildupload: " + err.message);
       }
- 
-      const eintrag = {
-        person_id: person_id,
-        title: title,
-        note: "Kategorie: " + category,
-        occasion_id: occasion_id ? Number(occasion_id) : null,
-        link: link,
-        image_url: image_url,
-        status: 'idee'
-      };
- 
-      if (alsVerschenkt) {
-        eintrag.status = 'geschenkt';
-        eintrag.gift_date = document.getElementById("modalGiftDatum").value || null;
+
+      let error = null;
+
+      if (aktuelleGeschenkBearbeitungsId !== null) {
+        // --- Bearbeiten: nur Werte ändern, Status und Person bleiben ---
+        const bestehend = geschenkeCache.find(g => g.id === aktuelleGeschenkBearbeitungsId);
+        // Notiz behalten (z. B. Text aus einem Vorschlag), solange die Kategorie gleich bleibt
+        const behalteNote = bestehend && String(bestehend.note || "").startsWith("Kategorie: " + category);
+
+        const antwort = await db
+          .from('gifts')
+          .update({
+            title: title,
+            note: behalteNote ? bestehend.note : "Kategorie: " + category,
+            occasion_id: occasion_id ? Number(occasion_id) : null,
+            link: link,
+            image_url: image_url ?? bearbeitungBildUrl   // neues Bild, sonst bisheriges (oder null, wenn entfernt)
+          })
+          .eq('id', aktuelleGeschenkBearbeitungsId)
+          .select('id');
+
+        error = antwort.error
+          || ((antwort.data || []).length === 0 ? { message: "Keine Berechtigung oder Idee nicht gefunden." } : null);
+      } else {
+        // --- Neu anlegen (wie bisher) ---
+        const eintrag = {
+          person_id: person_id,
+          title: title,
+          note: "Kategorie: " + category,
+          occasion_id: occasion_id ? Number(occasion_id) : null,
+          link: link,
+          image_url: image_url,
+          status: 'idee'
+        };
+
+        if (alsVerschenkt) {
+          eintrag.status = 'geschenkt';
+          eintrag.gift_date = document.getElementById("modalGiftDatum").value || null;
+        }
+
+        const antwort = await db.from('gifts').insert([eintrag]);
+        error = antwort.error;
       }
- 
-      const { error } = await db.from('gifts').insert([eintrag]);
- 
+
       if (error) {
         alert("Fehler beim Speichern: " + error.message);
       } else {
         entferneBildAuswahl();
+        aktuelleGeschenkBearbeitungsId = null;
         bootstrap.Modal.getInstance(document.getElementById('giftCreateModal')).hide();
         if (aktuellePersonId === person_id) {
           ladeGeschenkeFuerPerson(person_id);
@@ -1355,6 +1396,7 @@
                     <select class="form-select form-select-sm w-auto" data-status-select="${g.id}" aria-label="Status ändern">
                       ${statusOptionen}
                     </select>
+                    ${g.status === 'idee' ? `<button type="button" class="btn btn-sm btn-outline-secondary" onclick="bearbeiteGeschenk(${g.id})" title="Bearbeiten">Bearbeiten</button>` : ""}
                     <button type="button" class="btn btn-sm btn-outline-danger" onclick="loescheGeschenk(${g.id})" title="Löschen">✕</button>
                   </div>
                 </div>
@@ -1396,6 +1438,43 @@
       rendereVorschlaege();   // Vorschläge nach jeder Änderung der Listen aktualisieren
     }
  
+    // =====  Geschenkidee bearbeiten (öffnet das Anlegen-Fenster mit vorbefüllten Werten) =====
+    async function bearbeiteGeschenk(giftId) {
+      const g = geschenkeCache.find(x => x.id === giftId);
+      if (!g || g.status !== 'idee') return;   // nur im Status "Idee" bearbeitbar
+
+      await oeffneGeschenkModal(g.person_id);  // baut das Fenster auf und setzt es zurück
+
+      aktuelleGeschenkBearbeitungsId = g.id;
+      bearbeitungBildUrl = g.image_url || null;
+
+      document.getElementById("giftModalTitel").textContent = "Geschenkidee bearbeiten";
+      document.getElementById("btnGiftSpeichern").textContent = "Änderungen speichern";
+
+      // Person bleibt fest (Idee verschwindet sonst aus der Liste)
+      const personSelect = document.getElementById("modalGiftPerson");
+      personSelect.value = g.person_id;
+      personSelect.disabled = true;
+
+      document.getElementById("modalGiftTitle").value = g.title;
+      aktualisiereTitelZaehler();
+
+      // Kategorie steht in der Notiz: "Kategorie: Sport & Freizeit – ..."
+      const treffer = String(g.note || "").match(/^Kategorie: (.+?)(?: – |$)/);
+      document.getElementById("modalGiftCategory").value = treffer ? treffer[1] : "";
+
+      document.getElementById("modalGiftOccasion").value = g.occasion_id ?? "";
+      document.getElementById("modalGiftLink").value = g.link || "";
+
+      if (g.image_url) {
+        document.getElementById("modalGiftImagePreview").src = g.image_url;
+        document.getElementById("modalGiftImagePreviewBox").classList.remove("d-none");
+      }
+
+      // "Als verschenkt speichern" gibt es beim Bearbeiten nicht (Status läuft über das Dropdown)
+      document.getElementById("btnGiftAlsVerschenkt").classList.add("d-none");
+      document.getElementById("modalGiftDatumBox").classList.add("d-none");
+    }
     // Status einer Geschenkidee ändern (idee / geplant / besorgt). "geschenkt" läuft über das Modal.
     async function setzeStatus(giftId, status) {
       const { error } = await db.from('gifts').update({ status, gift_date: null }).eq('id', giftId);
