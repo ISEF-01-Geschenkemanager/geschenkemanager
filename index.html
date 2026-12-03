@@ -117,7 +117,8 @@
               </div>
               <div class="mb-3">
                 <label class="form-label small fw-bold">Notizen / Vorlieben</label>
-                <textarea id="notesInput" class="form-control" rows="2" placeholder="z. B. Hobbys, Sport...."></textarea>
+                <textarea id="notesInput" class="form-control" rows="2" maxlength="100" placeholder="z. B. Hobbys, Sport...."></textarea>
+                <div class="form-text text-end"><span id="notesZaehler">0</span>/100 Zeichen</div>
               </div>
               <button type="submit" class="btn btn-primary w-100">Speichern</button>
             </form>
@@ -1798,7 +1799,7 @@
       }
     });
  
-    // Zähler im Titelfeld des Anlegen-Popups
+    // Zähler im Titelfeld des Anlegen-Popups/ Zähler im Notizenfeld
     function aktualisiereTitelZaehler() {
       const feld = document.getElementById("modalGiftTitle");
       document.getElementById("modalGiftTitleZaehler").textContent = feld.value.length;
@@ -1806,6 +1807,12 @@
     document.getElementById("modalGiftTitle").addEventListener("input", aktualisiereTitelZaehler);
     document.getElementById("giftCreateModal").addEventListener("show.bs.modal", aktualisiereTitelZaehler);
  
+    function aktualisiereNotesZaehler() {
+     const feld = document.getElementById("notesInput");
+    document.getElementById("notesZaehler").textContent = feld.value.length;
+    }
+    document.getElementById("notesInput").addEventListener("input", aktualisiereNotesZaehler);
+
     function titelHtml(titel) {
       return `<div class="titel-klapp">${esc(titel)}</div>`;
     }
