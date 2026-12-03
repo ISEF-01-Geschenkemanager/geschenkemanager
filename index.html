@@ -778,7 +778,8 @@
       aktuelleBearbeitungsId = id;
       document.getElementById("nameInput").value = name;
       document.getElementById("birthdayInput").value = birthday !== "null" ? birthday : "";
-      document.getElementById("notesInput").value = notes !== "null" ? notes : "";
+      document.getElementById("notesInput").value = (notes !== "null" ? notes : "").slice(0, 100);
+        aktualisiereNotesZaehler();
  
       const submitBtn = document.querySelector("#personForm button[type='submit']");
       submitBtn.textContent = "Änderungen speichern";
