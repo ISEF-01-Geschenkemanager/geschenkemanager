@@ -1069,7 +1069,11 @@
       vorschlaegeSichtbar = true;
       aktuelleVorschlaege = [];
       rendereVorschlaege();
-    });
+
+      // Karte in den sichtbaren Bereich holen (v. a. mobil nötig)
+      document.getElementById("vorschlaegeKarte")
+        .scrollIntoView({ behavior: "smooth", block: "start" });
+    });;
     document.getElementById("btnVorschlaegeSchliessen").addEventListener("click", versteckeVorschlaege);
     document.getElementById("vorschlaegeListe").addEventListener("click", (event) => {
       const btn = event.target.closest("button[data-vorschlag-index]");
