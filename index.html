@@ -796,7 +796,7 @@
  
       const name = document.getElementById("nameInput").value;
       const birthday = document.getElementById("birthdayInput").value || null;
-      const notes = document.getElementById("notesInput").value;
+      const notes = document.getElementById("notesInput").value.trim().slice(0, 100);
  
       if (aktuelleBearbeitungsId === null) {
         const { data: neuePerson, error } = await db
@@ -829,6 +829,7 @@
       }
  
       document.getElementById("personForm").reset();
+      aktualisiereNotesZaehler();
       ladePersonen();
     }
  
